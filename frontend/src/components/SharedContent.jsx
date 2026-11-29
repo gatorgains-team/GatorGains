@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { authenticatedApi } from '../lib/account.js'
 import { supabase } from '../lib/supabase.js'
 
 const cookingOptions = ['No cooking', 'Microwave', 'Stovetop']
@@ -7,6 +8,19 @@ const difficultyOptions = ['beginner', 'intermediate', 'advanced']
 const titleField = ['title', 'Name', { max: 100 }]
 const instructionsField = ['instructions', 'Instructions', { max: 2000, multiline: true }]
 const groups = [
+  {
+    table: 'exercises', label: 'Exercises', labelKey: 'name', endpoint: '/api/admin/exercises',
+    fields: [
+      ['name', 'Name', { max: 100 }], instructionsField,
+      ['equipment', 'Equipment', { options: equipmentOptions }],
+      ['difficulty', 'Difficulty', { options: difficultyOptions }],
+      ['muscle_group', 'Muscle group', { max: 100 }],
+      ['emphasis', 'Emphasis', { options: ['strength', 'conditioning'] }],
+      ['sets', 'Sets', { min: 1, max: 5 }],
+      ['reps', 'Repetitions (leave blank for timed exercises)', { min: 1, max: 40, optional: true }],
+      ['seconds', 'Seconds (leave blank for repetitions)', { min: 5, max: 120, optional: true }],
+    ],
+  },
   {
     table: 'meal_ideas', label: 'Meal ideas',
     fields: [
@@ -29,18 +43,25 @@ const groups = [
   },
 ]
 
-function useCatalog(table) {
+async function readCatalog(table, endpoint) {
+  if (endpoint) return authenticatedApi(endpoint)
+  const { data, error } = await supabase.from(table).select('*').order('title')
+  if (error) throw error
+  return data
+}
+
+function useCatalog(table, endpoint) {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
   useEffect(() => {
     let current = true
-    supabase.from(table).select('*').order('title').then(({ data, error: failure }) => {
-      if (!current) return
-      if (failure) setError(failure.message)
-      else setRows(data)
+    readCatalog(table, endpoint).then((data) => {
+      if (current) setRows(data)
+    }).catch((failure) => {
+      if (current) setError(failure.message)
     })
     return () => { current = false }
-  }, [table])
+  }, [table, endpoint])
   return { rows, setRows, error, setError }
 }
 
@@ -91,7 +112,8 @@ export function WorkoutPlans({ onChoose }) {
 }
 
 function ContentEditor({ group }) {
-  const { rows, setRows, error, setError } = useCatalog(group.table)
+  const { rows, setRows, error, setError } = useCatalog(group.table, group.endpoint)
+  const labelKey = group.labelKey ?? 'title'
   const [draft, setDraft] = useState(null)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
@@ -104,16 +126,30 @@ function ContentEditor({ group }) {
     setError('')
     setPending(true)
     try {
-      const table = supabase.from(group.table)
       const values = Object.fromEntries(group.fields.map(([name, , config]) => [
-        name, config.numeric || config.min !== undefined ? Number(draft[name]) : draft[name].trim(),
+        name, config.optional && !draft[name] ? null
+          : config.numeric || config.min !== undefined ? Number(draft[name]) : draft[name].trim(),
       ]))
-      const query = removing ? table.delete().eq('id', draft.id)
-        : draft.id ? table.update(values).eq('id', draft.id) : table.insert(values)
-      const { data, error: failure } = await query.select().single()
-      if (failure) throw failure
+      let data
+      if (group.endpoint) {
+        if (!removing && (values.reps === null) === (values.seconds === null)) {
+          throw new Error('Enter either repetitions or seconds.')
+        }
+        data = await authenticatedApi(draft.id ? `${group.endpoint}/${draft.id}` : group.endpoint, {
+          method: removing ? 'DELETE' : draft.id ? 'PATCH' : 'POST',
+          body: removing ? undefined : values,
+        })
+      } else {
+        const table = supabase.from(group.table)
+        const query = removing ? table.delete().eq('id', draft.id)
+          : draft.id ? table.update(values).eq('id', draft.id) : table.insert(values)
+        const response = await query.select().single()
+        if (response.error) throw response.error
+        data = response.data
+      }
       setRows((current) => (removing ? current.filter((row) => row.id !== data.id)
-        : [...current.filter((row) => row.id !== data.id), data].sort((a, b) => a.title.localeCompare(b.title))))
+        : [...current.filter((row) => row.id !== data.id), data]
+          .sort((a, b) => a[labelKey].localeCompare(b[labelKey]))))
       setDraft(removing ? null : data)
       setConfirmRemove(false)
       setMessage(removing ? 'Content removed.' : 'Content saved.')
@@ -139,7 +175,7 @@ function ContentEditor({ group }) {
           setError('')
         }}>
         <option value="">New item</option>
-        {rows.map((row) => <option key={row.id} value={row.id}>{row.title}</option>)}
+        {rows.map((row) => <option key={row.id} value={row.id}>{row[labelKey]}</option>)}
       </select>
     </label>}
     {rows && !draft && <button type="button" onClick={() => setDraft(
@@ -148,7 +184,7 @@ function ContentEditor({ group }) {
     {draft && <form onSubmit={changeContent}>
       <fieldset disabled={pending}>
         {group.fields.map(([name, label, config]) => {
-          const props = { required: true, value: draft[name],
+          const props = { required: !config.optional, value: draft[name] ?? '',
             onChange: (event) => setDraft({ ...draft, [name]: event.target.value }) }
           return <label key={name}>{label}
             {config.options ? <select {...props}>
@@ -163,7 +199,7 @@ function ContentEditor({ group }) {
         {draft.id && !confirmRemove && <button type="button" className="secondary-button"
           onClick={() => setConfirmRemove(true)}>Remove item</button>}
         {confirmRemove && <>
-          <p role="status">Remove {draft.title} from the shared catalog?</p>
+          <p role="status">Remove {draft[labelKey]} from the shared catalog?</p>
           <button value="remove" formNoValidate>Confirm removal</button>
           <button type="button" className="secondary-button" onClick={() => setConfirmRemove(false)}>Cancel</button>
         </>}

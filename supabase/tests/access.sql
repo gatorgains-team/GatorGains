@@ -50,6 +50,14 @@ begin
     end if;
     update public.exercises set instructions = 'Unauthorized' where name = 'Goblet squat';
     if found then raise exception 'Member modified catalog'; end if;
+    delete from public.exercises where name = 'Goblet squat';
+    if found then raise exception 'Member removed a catalog exercise'; end if;
+    begin
+        insert into public.exercises (name,instructions,equipment,difficulty,muscle_group,emphasis,sets,reps)
+        values ('Unauthorized exercise','test','none','beginner','Core','strength',2,10);
+        raise exception 'Member inserted a catalog exercise';
+    exception when insufficient_privilege then null;
+    end;
     begin
         insert into public.administrators values (auth.uid());
         raise exception 'Member assigned own administrator role';

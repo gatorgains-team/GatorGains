@@ -92,6 +92,22 @@ def test_live_signup_workouts_and_two_account_authorization(monkeypatch):
         with TestClient(app) as api:
             assert api.get("/api/me", headers=member_headers).json() == {"role": "member"}
             assert api.get("/api/me", headers=admin_headers).json() == {"role": "admin"}
+            exercise = {
+                "name": "Temporary catalog exercise", "instructions": "Test instructions",
+                "equipment": "none", "difficulty": "beginner", "muscle_group": "Core",
+                "emphasis": "strength", "sets": 2, "reps": 10,
+            }
+            assert api.post("/api/admin/exercises", headers=member_headers, json=exercise).status_code == 403
+            invalid_exercise = {**exercise, "seconds": 30}
+            assert api.post("/api/admin/exercises", headers=admin_headers, json=invalid_exercise).status_code == 422
+            created = api.post("/api/admin/exercises", headers=admin_headers, json=exercise)
+            assert created.status_code == 201, created.text
+            created_path = f"/api/admin/exercises/{created.json()['id']}"
+            modified = api.patch(created_path, headers=admin_headers, json={**exercise, "sets": 3})
+            assert modified.status_code == 200 and modified.json()["sets"] == 3, modified.text
+            assert api.delete(created_path, headers=member_headers).status_code == 403
+            assert api.delete(created_path, headers=admin_headers).status_code == 200
+
             request = {"duration": 15, "equipment": "none", "goal": "gain_muscle"}
             assert api.post("/api/workouts/recommend", json=request).status_code == 401
             workout = api.post("/api/workouts/recommend", headers=member_headers, json=request)

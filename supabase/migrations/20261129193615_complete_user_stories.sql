@@ -9,6 +9,15 @@ alter table public.exercises drop constraint exercises_difficulty_check;
 alter table public.exercises add constraint exercises_difficulty_check
     check (difficulty in ('beginner', 'intermediate', 'advanced'));
 
+-- Keep the existing Administrator-only UPDATE policy and extend it to the catalog fields.
+grant insert, delete on public.exercises to authenticated;
+grant update (name, equipment, difficulty, muscle_group, emphasis, sets, reps, seconds)
+    on public.exercises to authenticated;
+create policy "Administrators can insert exercises" on public.exercises for insert to authenticated
+    with check ((select public.current_app_role()) = 'admin');
+create policy "Administrators can delete exercises" on public.exercises for delete to authenticated
+    using ((select public.current_app_role()) = 'admin');
+
 insert into public.exercises
     (name, instructions, equipment, difficulty, muscle_group, emphasis, sets, reps, seconds)
 values

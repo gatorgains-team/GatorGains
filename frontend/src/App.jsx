@@ -7,7 +7,6 @@ import ProgressTab from './components/progressTab.jsx'
 import { authenticatedApi, goals, loadAccountRecord, saveAccountRecord } from './lib/account.js'
 import Profile from './components/Profile.jsx'
 import Workout from './components/Workout.jsx'
-import ExerciseAdmin from './components/ExerciseAdmin.jsx'
 import { CalorieHistory, WeightHistory, WorkoutHistory } from './components/ActivityHistory.jsx'
 import { ManageContent, MealIdeas, WorkoutPlans } from './components/SharedContent.jsx'
 import { estimateCalories } from './lib/energy.js'
@@ -547,7 +546,7 @@ function Dashboard({ user, handleLogout }) {
         }} />
       </>}
       {activeTab === 'mealIdeas' && <MealIdeas onLog={logIdea} />}
-      {activeTab === 'admin' && role === 'admin' && <><ExerciseAdmin /><ManageContent /></>}
+      {activeTab === 'admin' && role === 'admin' && <ManageContent />}
 
       {activeTab === 'nutrition' && (
       <section className="panel" aria-labelledby="meals-title">
