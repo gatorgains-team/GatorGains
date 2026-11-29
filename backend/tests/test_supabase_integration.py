@@ -1,0 +1,96 @@
+"""Exercise the real Auth and Data APIs on a freshly started local stack."""
+
+import os
+import subprocess
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+@pytest.mark.skipif(
+    os.getenv("GATORGAINS_SUPABASE_INTEGRATION") != "1",
+    reason="requires the disposable Supabase stack",
+)
+def test_live_signup_workouts_and_two_account_authorization(monkeypatch):
+    url = os.environ["SUPABASE_URL"]
+    assert httpx.URL(url).host in {"127.0.0.1", "localhost"}, "Use a disposable local stack."
+    key = os.environ["SUPABASE_PUBLISHABLE_KEY"]
+    suffix = uuid4().hex
+    password = "Strong123password"
+
+    with httpx.Client(base_url=url, headers={"apikey": key}, timeout=15) as supabase:
+        def signup(email, candidate, **extra):
+            return supabase.post("/auth/v1/signup", json={
+                "email": email, "password": candidate, **extra,
+            })
+
+        response = signup(f"rejected-{suffix}@example.com", password)
+        assert response.status_code == 403, response.text
+        assert "college .edu email address" in response.text
+        for index, weak in enumerate(("Ab12", "onlyletters", "123456789")):
+            response = signup(f"weak-{index}-{suffix}@example.edu", weak)
+            assert response.status_code == 422, response.text
+            assert response.json()["error_code"] == "weak_password"
+
+        def register(name, **extra):
+            email = f"{name}-{suffix}@example.edu"
+            response = signup(email, password, **extra)
+            assert response.is_success, response.text
+            session = supabase.post("/auth/v1/token", params={"grant_type": "password"}, json={
+                "email": email, "password": password,
+            })
+            assert session.is_success, session.text
+            data = session.json()
+            return UUID(data["user"]["id"]), {"Authorization": f"Bearer {data['access_token']}"}
+
+        member_id, member_headers = register("member", data={"role": "admin"})
+        admin_id, admin_headers = register("administrator")
+        subprocess.run(
+            ["docker", "exec", "supabase_db_gatorgains", "psql", "-U", "postgres", "-d", "postgres",
+             "-v", "ON_ERROR_STOP=1", "-c",
+             f"insert into public.administrators (user_id) values ('{admin_id}')"],
+            check=True,
+        )
+
+        for table, values in {
+            "profiles": {"age": 22},
+            "fitness_goals": {"goal": "gain_muscle", "daily_calorie_target": 2200},
+            "meal_logs": {"meal_name": "Lunch", "calories": 450, "log_date": "2026-11-29"},
+        }.items():
+            path = f"/rest/v1/{table}"
+            response = supabase.post(path, headers=admin_headers, json={"user_id": str(admin_id), **values})
+            assert response.is_success, response.text
+            own = supabase.get(path, headers=admin_headers, params={"user_id": f"eq.{admin_id}"})
+            assert own.is_success and len(own.json()) == 1
+            other = supabase.get(path, headers=member_headers, params={"user_id": f"eq.{admin_id}"})
+            assert other.is_success and other.json() == []
+
+        denied = supabase.post("/rest/v1/administrators", headers=member_headers, json={"user_id": str(member_id)})
+        assert denied.status_code == 403, denied.text
+
+        monkeypatch.setenv("SUPABASE_URL", url)
+        monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", key)
+        with TestClient(app) as api:
+            assert api.get("/api/me", headers=member_headers).json() == {"role": "member"}
+            assert api.get("/api/me", headers=admin_headers).json() == {"role": "admin"}
+            request = {"duration": 15, "equipment": "none", "goal": "gain_muscle"}
+            assert api.post("/api/workouts/recommend", json=request).status_code == 401
+            workout = api.post("/api/workouts/recommend", headers=member_headers, json=request)
+            assert workout.status_code == 200, workout.text
+            exercises = workout.json()["exercises"]
+            assert len(exercises) == 3
+            assert all(exercise["equipment"] == "none" for exercise in exercises)
+            exercise_id = exercises[0]["id"]
+            admin_path = f"/api/admin/exercises/{exercise_id}"
+            update = {"instructions": "Verified through the Administrator API."}
+            assert api.patch(admin_path, headers=member_headers, json=update).status_code == 403
+            saved = api.patch(admin_path, headers=admin_headers, json=update)
+            assert saved.status_code == 200, saved.text
+            assert saved.json()["instructions"] == update["instructions"]
+            repeated = api.post("/api/workouts/recommend", headers=member_headers, json=request)
+            assert repeated.status_code == 200, repeated.text
+            assert repeated.json()["exercises"][0]["instructions"] == update["instructions"]

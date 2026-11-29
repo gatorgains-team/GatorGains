@@ -1,7 +1,10 @@
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
+from .workouts import router
+
 app = FastAPI(title="GatorGains API", version="0.1.0")
+app.include_router(router)
 
 
 class Meal(BaseModel):
