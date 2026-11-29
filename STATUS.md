@@ -7,7 +7,7 @@
 | #39 | Administrators can view the catalog and edit exercise instructions. The API and database both enforce write permissions. |
 | #34, #35 | Members can create and update profiles and save one fitness goal and calorie target. Progress and Nutrition use the saved target. |
 | #29 | Mocked Supabase tests cover meal retrieval, persistence, deletion, owner filtering, validation, and errors. |
-| #28 | The migration adds a Before User Created hook for .edu addresses. Hosted Auth activation, password settings, and signup verification are deployment steps. |
+| #28 | The migration adds a Before User Created hook for .edu addresses. A disposable Supabase stack is configured for direct Auth tests in CI. Hosted Auth activation and verification are deployment steps. |
 
 The existing sign-in, meal journal, dashboard, and public calorie summary API are available. The calorie summary computes totals from the request payload. Profiles, goals, and meals remain private to their owners, including when the caller is an Administrator.
 
@@ -37,6 +37,8 @@ In the hosted project, enable the **Before User Created** hook with `public.requ
 Verify on a disposable project before rollout. Send signup requests directly to Supabase Auth with a non-.edu address, a short password, and passwords missing a letter or digit. Confirm they fail, then register a valid .edu test account and confirm its email.
 
 ## Verification
+
+GitHub Actions starts a disposable Supabase stack and runs database policy checks, direct signup requests, and authenticated FastAPI requests with separate Member and Administrator sessions. The local stack skips email confirmation so the tests can use synthetic accounts. Keep confirmation enabled on the shared project.
 
 - In `backend/`, run `python -m pytest -q`.
 - In `frontend/`, run `npm test` and `npm run build`.

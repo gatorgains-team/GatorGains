@@ -1,0 +1,21 @@
+# Local development and disposable CI only. Configure hosted Auth separately.
+project_id = "gatorgains"
+
+[db]
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[auth]
+minimum_password_length = 8
+password_requirements = "letters_digits"
+
+[auth.email]
+enable_signup = true
+# The disposable stack has no real student inboxes.
+enable_confirmations = false
+
+[auth.hook.before_user_created]
+enabled = true
+uri = "pg-functions://postgres/public/require_student_email"
