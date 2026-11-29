@@ -7,8 +7,8 @@ export function validateSignup(email, password) {
     errors.email = 'Email is required.'
   } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
     errors.email = 'Enter a valid email address.'
-  } else if (!normalizedEmail.endsWith('.edu')) {
-    errors.email = 'Use a college .edu email address.'
+  } else if (normalizedEmail.split('@')[1] !== 'ufl.edu') {
+    errors.email = 'Use your @ufl.edu email address.'
   }
 
   if (!password) {

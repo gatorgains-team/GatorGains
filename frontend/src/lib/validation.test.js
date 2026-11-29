@@ -20,6 +20,12 @@ describe('validateSignup', () => {
     expect(validateSignup('student@gmail.com', 'example-password').errors.email).toBeTruthy()
   })
 
+  it.each(['student@example.edu', 'student@dept.ufl.edu', 'student@ufl.edu.example'])(
+    'rejects addresses outside the exact UF domain (%s)', (email) => {
+      expect(validateSignup(email, 'example-password1').errors.email).toBe('Use your @ufl.edu email address.')
+    },
+  )
+
   it('rejects malformed emails', () => {
     expect(validateSignup('not-an-email', 'example-password').errors.email).toBeTruthy()
   })

@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react'
 import { loadAccountRecord, saveAccountRecord } from '../lib/account.js'
 
+const sexOptions = {
+  female: 'Female',
+  male: 'Male',
+  intersex: 'Intersex',
+  prefer_not_to_say: 'Prefer not to say',
+}
+
 const measurements = [
   ['age', 'Age', 1, 120, 1],
   ['height_cm', 'Height (cm)', 1, 300, 0.1],
@@ -38,6 +45,8 @@ export default function Profile({ userId, onSaved }) {
     setMessage('')
     setError('')
     const fields = Object.fromEntries([
+      ['name', values.name?.trim() || null],
+      ['sex', values.sex || null],
       ...measurements.map(([name]) => [name, Number(values[name])]),
       ...levels.map(([name]) => [name, values[name]]),
       ['energy_equation', values.energy_equation || null],
@@ -59,6 +68,15 @@ export default function Profile({ userId, onSaved }) {
     {message && <p role="status">{message}</p>}
     {!values && !error && <p role="status">Loading profile…</p>}
     {values && <form onSubmit={save}>
+      <label>Name (optional)
+        <input name="name" autoComplete="name" maxLength={100} value={values.name ?? ''} onChange={change} />
+      </label>
+      <label>Sex (optional)
+        <select name="sex" value={values.sex ?? ''} onChange={change}>
+          <option value="">Select an option</option>
+          {Object.entries(sexOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
       {measurements.map(([name, label, min, max, step]) => <label key={name}>
         {label}
         <input required name={name} type="number" min={min} max={max} step={step}
