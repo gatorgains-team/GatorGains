@@ -26,6 +26,32 @@ insert into public.weight_logs (user_id, weight_kg, log_date) values
     ('00000000-0000-4000-8000-000000000001', 78.5, '2026-11-29'),
     ('00000000-0000-4000-8000-000000000002', 83.2, '2026-11-29');
 
+insert into gatorgains_registration.approved_students (email, expires_at) values
+    ('approved-test@ufl.edu', now() + interval '1 day'),
+    ('expired-test@ufl.edu', now() - interval '1 day');
+
+do $$
+begin
+    if public.require_student_email('{"user":{"email":"Approved-Test@UFL.EDU"}}') <> '{}'::jsonb then
+        raise exception 'Approved address cannot register';
+    end if;
+    if exists (
+        select 1 from unnest(array[
+            'expired-test@ufl.edu', 'other@ufl.edu', 'other@example.edu', 'other@dept.ufl.edu', 'other@ufl.edu.example'
+        ]) email
+        where (public.require_student_email(jsonb_build_object('user', jsonb_build_object('email', email)))
+          #>> '{error,http_code}') is distinct from '403'
+    ) then
+        raise exception 'An ineligible address passed the signup hook';
+    end if;
+    if has_schema_privilege('authenticated', 'gatorgains_registration', 'USAGE')
+        or has_table_privilege('authenticated', 'gatorgains_registration.approved_students', 'SELECT')
+        or has_table_privilege('supabase_auth_admin', 'gatorgains_registration.approved_students', 'INSERT') then
+        raise exception 'Student approval permissions are too broad';
+    end if;
+end;
+$$;
+
 set local role anon;
 do $$
 begin
@@ -72,6 +98,8 @@ begin
     end if;
     update public.profiles set age = 23 where user_id = '00000000-0000-4000-8000-000000000002';
     if found then raise exception 'Member modified another profile'; end if;
+    update public.profiles set name = 'Member fixture', sex = 'prefer_not_to_say' where user_id = auth.uid();
+    if not found then raise exception 'Member cannot update their profile name and sex'; end if;
     update public.fitness_goals set daily_calorie_target = 2100
         where user_id = '00000000-0000-4000-8000-000000000002';
     if found then raise exception 'Member modified another goal'; end if;

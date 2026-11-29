@@ -36,9 +36,17 @@ To revoke access, delete that UUID's row from `public.administrators`. API reque
 
 ## Registration setup
 
-In the hosted project, enable the **Before User Created** hook with `public.require_student_email`. In Auth password settings, require at least eight characters and both letters and digits. Keep email confirmation enabled to verify ownership of the address. Existing users keep their accounts. See the [Supabase hook guide](https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook) and [password settings](https://supabase.com/docs/guides/auth/password-security).
+New accounts require an exact `@ufl.edu` address, an unexpired database approval, and email confirmation. The **Before User Created** hook enforces the address and approval before account creation. UF also issues email to other affiliations, so the project team must verify current enrollment before approving an address. Approvals control new registrations and do not change existing accounts. Require at least eight password characters, including a letter and a digit.
 
-Verify on a disposable project before rollout. Send signup requests directly to Supabase Auth with a non-.edu address, a short password, and passwords missing a letter or digit. Confirm they fail, then register a valid .edu test account and confirm its email.
+A Supabase database operator can record a verified student's email and the end of the verified eligibility period. The private approval list starts empty. Never populate it from email domain or existing accounts alone.
+
+```sql
+insert into gatorgains_registration.approved_students (email, expires_at)
+values (lower('<verified-student>@ufl.edu'), '<verified-expiry-iso8601>'::timestamptz)
+on conflict (email) do update set expires_at = excluded.expires_at;
+```
+
+Run the Supabase integration job on a disposable project to verify approved registration, rejection of other domains, expired or missing approvals, and weak passwords. In the shared project, test positive signup with an approved address whose inbox the tester controls.
 
 ## Verification
 
@@ -55,7 +63,7 @@ The original [User Stories document](https://docs.google.com/document/d/1nAaKvEy
 
 | Stories | Application behavior |
 | --- | --- |
-| 1–3, 12 | Student signup, sessions, profile editing, Member and Administrator roles, and private per-account data. |
+| 1–3, 12 | Student signup, sessions, profile editing with optional name and sex, Member and Administrator roles, and private per-account data. |
 | 4 | Nutrition can estimate a target from a saved adult profile and goal, or accept a manual target. The estimate uses the [Mifflin–St Jeor resting energy equation](https://pubmed.ncbi.nlm.nih.gov/2305711/) with approximate activity and goal adjustments. Automatic mode recalculates when the saved profile or goal changes. |
 | 5 | Add, edit, and remove meals by date. The daily calorie summary updates when a meal is saved. |
 | 6–7 | Workout recommendations use goal, saved experience, time, and equipment. Members can log a generated routine, a shared plan, or a manual workout, then edit and view their dated history. |

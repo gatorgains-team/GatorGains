@@ -28,16 +28,36 @@ def test_live_signup_workouts_and_two_account_authorization(monkeypatch):
                 "email": email, "password": candidate, **extra,
             })
 
-        response = signup(f"rejected-{suffix}@example.com", password)
+        for domain in ("example.edu", "example.com", "dept.ufl.edu", "ufl.edu.example"):
+            response = signup(f"rejected-{suffix}@{domain}", password)
+            assert response.status_code == 403, response.text
+            assert "Use your @ufl.edu email address." in response.text
+
+        response = signup(f"unapproved-{suffix}@ufl.edu", password, data={"student_approved": True})
         assert response.status_code == 403, response.text
-        assert "college .edu email address" in response.text
+        assert "requires current UF student approval" in response.text
+
+        candidates = ", ".join(
+            f"('{name}-{suffix}@ufl.edu', now() + interval '1 day')"
+            for name in ("member", "administrator", "weak-0", "weak-1", "weak-2")
+        )
+        subprocess.run(
+            ["docker", "exec", "supabase_db_gatorgains", "psql", "-U", "postgres", "-d", "postgres",
+             "-v", "ON_ERROR_STOP=1", "-c",
+             "insert into gatorgains_registration.approved_students (email, expires_at) "
+             f"values {candidates}, ('expired-{suffix}@ufl.edu', now() - interval '1 day')"],
+            check=True,
+        )
+        response = signup(f"expired-{suffix}@ufl.edu", password)
+        assert response.status_code == 403, response.text
+        assert "requires current UF student approval" in response.text
         for index, weak in enumerate(("Ab12", "onlyletters", "123456789")):
-            response = signup(f"weak-{index}-{suffix}@example.edu", weak)
+            response = signup(f"weak-{index}-{suffix}@ufl.edu", weak)
             assert response.status_code == 422, response.text
             assert response.json()["error_code"] == "weak_password"
 
         def register(name, **extra):
-            email = f"{name}-{suffix}@example.edu"
+            email = f"{name}-{suffix}@ufl.edu"
             response = signup(email, password, **extra)
             assert response.is_success, response.text
             session = supabase.post("/auth/v1/token", params={"grant_type": "password"}, json={
@@ -57,7 +77,7 @@ def test_live_signup_workouts_and_two_account_authorization(monkeypatch):
         )
 
         for table, values in {
-            "profiles": {"age": 22},
+            "profiles": {"age": 22, "name": "Test Member", "sex": "prefer_not_to_say"},
             "fitness_goals": {"goal": "gain_muscle", "daily_calorie_target": 2200},
             "meal_logs": {"meal_name": "Lunch", "calories": 450, "log_date": "2026-11-29"},
             "workout_logs": {"title": "Completed workout", "duration": 15, "log_date": "2026-11-29"},
