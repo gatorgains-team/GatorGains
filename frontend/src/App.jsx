@@ -4,6 +4,10 @@ import { validateSignup } from './lib/validation.js'
 import { localDateKey, shiftDateKey, formatDateKey } from './lib/dateUtils.js'
 import { getMealsForDate, saveMeal, deleteMeal } from './lib/mealLogs.js'
 import ProgressTab from './components/progressTab.jsx'
+import { authenticatedApi, goals, loadAccountRecord, saveAccountRecord } from './lib/account.js'
+import Profile from './components/Profile.jsx'
+import Workout from './components/Workout.jsx'
+import ExerciseAdmin from './components/ExerciseAdmin.jsx'
 import './styles/journal.css'
 
 
@@ -25,27 +29,6 @@ export default function App() {
   const [loginPending, setLoginPending] = useState(false)
 
 
-
-  // Supabase is the source of truth for meals; the calorie target remains
-  // session-only until we implement fitness_goals persistence.
-  const [selectedDate, setSelectedDate] = useState(localDateKey)
-  const [mealName, setMealName] = useState('')
-  const [mealCalories, setMealCalories] = useState('')
-  const [targetInput, setTargetInput] = useState('2000')
-  const [dailyTarget, setDailyTarget] = useState(2000)
-  const [meals, setMeals] = useState([])
-  const [loadedMealsFor, setLoadedMealsFor] = useState(null)
-  const [mealLoading, setMealLoading] = useState(false)
-  const [summary, setSummary] = useState(null)
-  const [summaryPending, setSummaryPending] = useState(false)
-  const [summaryError, setSummaryError] = useState('')
-  const [mealError, setMealError] = useState('')
-  const [mealPending, setMealPending] = useState(false)
-  const currentContextRef = useRef('')
-  const currentContext = `${user?.id ?? ''}|${selectedDate}`
-  currentContextRef.current = currentContext
-
-  const [activeTab, setActiveTab] = useState('progress') //tracks which section of GatorGains is being displayed to the user
 
   useEffect(() => {
     const controller = new AbortController()
@@ -94,72 +77,6 @@ export default function App() {
       subscription.unsubscribe()
     }
   }, [])
-
-  // Load only the selected date for the current account. Cancelling stale
-  // results prevents a quick date/account switch showing someone else's data.
-  useEffect(() => {
-    if (!user?.id) {
-      setMeals([])
-      setLoadedMealsFor(null)
-      setSummary(null)
-      setMealError('')
-      setMealLoading(false)
-      return
-    }
-    let active = true
-    const requestedContext = `${user.id}|${selectedDate}`
-    setMealLoading(true)
-    setLoadedMealsFor(null)
-    setMeals([])
-    setSummary(null)
-    setMealError('')
-
-    getMealsForDate(user.id, selectedDate)
-      .then((savedMeals) => {
-        if (!active) return
-        setMeals(savedMeals)
-        setLoadedMealsFor(requestedContext)
-      })
-      .catch((error) => {
-        if (active) setMealError(`Unable to load meals: ${error.message}`)
-      })
-      .finally(() => {
-        if (active) setMealLoading(false)
-      })
-    return () => { active = false }
-  }, [user?.id, selectedDate])
-
-  // Recalculate when saved meals or the applied target changes. No meals are
-  // ever erased if FastAPI is offline; the summary just displays an error.
-  useEffect(() => {
-    if (!user?.id || loadedMealsFor !== `${user.id}|${selectedDate}`) {
-      setSummary(null)
-      setSummaryError('')
-      setSummaryPending(false)
-      return
-    }
-    let active = true
-    const controller = new AbortController()
-    setSummaryPending(true)
-    setSummaryError('')
-    fetchSummary(meals, dailyTarget, controller.signal)
-      .then((result) => {
-        if (active) setSummary(result)
-      })
-      .catch((error) => {
-        if (active && error.name !== 'AbortError') {
-          setSummary(null)
-          setSummaryError(`Unable to calculate totals: ${error.message}`)
-        }
-      })
-      .finally(() => {
-        if (active) setSummaryPending(false)
-      })
-    return () => {
-      active = false
-      controller.abort()
-    }
-  }, [user?.id, selectedDate, loadedMealsFor, meals, dailyTarget])
 
 //this validated student registration and makes an account with Supabase
   async function handleSignup(event) {
@@ -234,72 +151,6 @@ export default function App() {
         setLoginMessage(`Logout failed: ${error.message}`)
       }
     }
-
-  async function fetchSummary(nextMeals, target, signal) {
-    const response = await fetch('/api/calories/summary', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ meals: nextMeals, daily_target: target }),
-      signal,
-    })
-    if (!response.ok) throw new Error(`Python API returned HTTP ${response.status}`)
-    return response.json()
-  }
-
-  function updateTarget() {
-    const value = Number(targetInput)
-    if (!Number.isSafeInteger(value) || value <= 0) {
-      setMealError('Enter a positive whole-number daily calorie target.')
-      return
-    }
-    setMealError('')
-    setDailyTarget(value)
-  }
-
-  async function addMeal(event) {
-    event.preventDefault()
-    if (mealPending || mealLoading || loadedMealsFor !== currentContext) return
-    const calories = Number(mealCalories)
-    if (!mealName.trim() || mealCalories.trim() === '' || !Number.isSafeInteger(calories) || calories < 0) {
-      setMealError('Enter a meal name and a nonnegative whole-number calorie amount.')
-      return
-    }
-    const requestContext = currentContext
-    const mealDate = selectedDate
-    const userId = user.id
-    setMealPending(true)
-    setMealError('')
-    try {
-      const saved = await saveMeal(userId, mealDate, { name: mealName, calories })
-      if (currentContextRef.current === requestContext) {
-        setMeals((current) => [...current, saved])
-        setMealName('')
-        setMealCalories('')
-      }
-    } catch (error) {
-      if (currentContextRef.current === requestContext) setMealError(`Meal not saved: ${error.message}`)
-    } finally {
-      setMealPending(false)
-    }
-  }
-
-  async function removeMeal(mealId) {
-    if (mealPending || mealLoading || loadedMealsFor !== currentContext) return
-    const requestContext = currentContext
-    const userId = user.id
-    setMealPending(true)
-    setMealError('')
-    try {
-      await deleteMeal(userId, mealId)
-      if (currentContextRef.current === requestContext) {
-        setMeals((current) => current.filter((meal) => meal.id !== mealId))
-      }
-    } catch (error) {
-      if (currentContextRef.current === requestContext) setMealError(`Meal not deleted: ${error.message}`)
-    } finally {
-      setMealPending(false)
-    }
-  }
 
   return (
     <main className="container">
@@ -392,8 +243,211 @@ export default function App() {
       )}
     </section>
   )}
-{/* Only show dashboard when logged in */}
-{!authLoading && user && (
+      {!authLoading && user && <Dashboard key={user.id} user={user} handleLogout={handleLogout} />}
+      <p className="dev-status">Python API: <strong>{apiStatus}</strong> · Supabase: <strong>{supabase ? 'Configured' : 'Not configured'}</strong></p>
+      <p className="note">Signup uses temporary browser-only rules (.edu email, 8-character password). These are not secure signup restrictions; the team still needs to enforce its agreed policy through authentication.</p>
+     
+    </main>
+    
+  )}
+
+function Dashboard({ user, handleLogout }) {
+  const [selectedDate, setSelectedDate] = useState(localDateKey)
+  const [mealName, setMealName] = useState('')
+  const [mealCalories, setMealCalories] = useState('')
+  const [targetInput, setTargetInput] = useState('2000')
+  const [dailyTarget, setDailyTarget] = useState(2000)
+  const [goal, setGoal] = useState('')
+  const [goalInput, setGoalInput] = useState('')
+  const [goalReady, setGoalReady] = useState(false)
+  const [goalSaving, setGoalSaving] = useState(false)
+  const [goalError, setGoalError] = useState('')
+  const [goalMessage, setGoalMessage] = useState('')
+  const [role, setRole] = useState(null)
+  const [meals, setMeals] = useState([])
+  const [loadedMealsFor, setLoadedMealsFor] = useState(null)
+  const [mealLoading, setMealLoading] = useState(false)
+  const [summary, setSummary] = useState(null)
+  const [summaryPending, setSummaryPending] = useState(false)
+  const [summaryError, setSummaryError] = useState('')
+  const [mealError, setMealError] = useState('')
+  const [mealPending, setMealPending] = useState(false)
+  const currentContextRef = useRef('')
+  const currentContext = `${user?.id ?? ''}|${selectedDate}`
+  currentContextRef.current = currentContext
+
+  const [activeTab, setActiveTab] = useState('progress') //tracks which section of GatorGains is being displayed to the user
+
+  useEffect(() => {
+    let current = true
+    loadAccountRecord('fitness_goals', user.id).then((row) => {
+      if (!current) return
+      const savedGoal = Object.hasOwn(goals, row?.goal) ? row.goal : ''
+      const target = row?.daily_calorie_target > 0 ? row.daily_calorie_target : 2000
+      setGoal(savedGoal)
+      setGoalInput(savedGoal)
+      setDailyTarget(target)
+      setTargetInput(String(target))
+      setGoalReady(true)
+    }).catch((error) => {
+      if (current) setGoalError(`Unable to load fitness goals: ${error.message}`)
+    })
+    const controller = new AbortController()
+    authenticatedApi('/api/me', { signal: controller.signal })
+      .then((account) => { if (current) setRole(account.role) })
+      .catch(() => { if (current) setRole(null) })
+    return () => {
+      current = false
+      controller.abort()
+    }
+  }, [user.id])
+
+  // Load only the selected date for the current account. Cancelling stale
+  // results prevents a quick date/account switch showing someone else's data.
+  useEffect(() => {
+    if (!user?.id) {
+      setMeals([])
+      setLoadedMealsFor(null)
+      setSummary(null)
+      setMealError('')
+      setMealLoading(false)
+      return
+    }
+    let active = true
+    const requestedContext = `${user.id}|${selectedDate}`
+    setMealLoading(true)
+    setLoadedMealsFor(null)
+    setMeals([])
+    setSummary(null)
+    setMealError('')
+
+    getMealsForDate(user.id, selectedDate)
+      .then((savedMeals) => {
+        if (!active) return
+        setMeals(savedMeals)
+        setLoadedMealsFor(requestedContext)
+      })
+      .catch((error) => {
+        if (active) setMealError(`Unable to load meals: ${error.message}`)
+      })
+      .finally(() => {
+        if (active) setMealLoading(false)
+      })
+    return () => { active = false }
+  }, [user?.id, selectedDate])
+
+  // Recalculate when saved meals or the applied target changes. No meals are
+  // ever erased if FastAPI is offline; the summary just displays an error.
+  useEffect(() => {
+    if (!user?.id || loadedMealsFor !== `${user.id}|${selectedDate}`) {
+      setSummary(null)
+      setSummaryError('')
+      setSummaryPending(false)
+      return
+    }
+    let active = true
+    const controller = new AbortController()
+    setSummaryPending(true)
+    setSummaryError('')
+    fetchSummary(meals, dailyTarget, controller.signal)
+      .then((result) => {
+        if (active) setSummary(result)
+      })
+      .catch((error) => {
+        if (active && error.name !== 'AbortError') {
+          setSummary(null)
+          setSummaryError(`Unable to calculate totals: ${error.message}`)
+        }
+      })
+      .finally(() => {
+        if (active) setSummaryPending(false)
+      })
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [user?.id, selectedDate, loadedMealsFor, meals, dailyTarget])
+
+  async function fetchSummary(nextMeals, target, signal) {
+    const response = await fetch('/api/calories/summary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ meals: nextMeals, daily_target: target }),
+      signal,
+    })
+    if (!response.ok) throw new Error(`Python API returned HTTP ${response.status}`)
+    return response.json()
+  }
+
+  async function updateTarget(event) {
+    event.preventDefault()
+    if (!goalReady || goalSaving) return
+    const value = Number(targetInput)
+    setGoalMessage('')
+    if (!Object.hasOwn(goals, goalInput) || !Number.isInteger(value) || value < 1 || value > 2147483647) {
+      setGoalError('Choose a fitness goal and enter a valid whole-number daily calorie target.')
+      return
+    }
+    setGoalError('')
+    setGoalSaving(true)
+    try {
+      await saveAccountRecord('fitness_goals', user.id, { goal: goalInput, daily_calorie_target: value })
+      setGoal(goalInput)
+      setDailyTarget(value)
+      setGoalMessage('Fitness goal and calorie target saved.')
+    } catch (error) {
+      setGoalError(error.message)
+    } finally {
+      setGoalSaving(false)
+    }
+  }
+
+  async function addMeal(event) {
+    event.preventDefault()
+    if (mealPending || mealLoading || loadedMealsFor !== currentContext) return
+    const calories = Number(mealCalories)
+    if (!mealName.trim() || mealCalories.trim() === '' || !Number.isSafeInteger(calories) || calories < 0) {
+      setMealError('Enter a meal name and a nonnegative whole-number calorie amount.')
+      return
+    }
+    const requestContext = currentContext
+    const mealDate = selectedDate
+    const userId = user.id
+    setMealPending(true)
+    setMealError('')
+    try {
+      const saved = await saveMeal(userId, mealDate, { name: mealName, calories })
+      if (currentContextRef.current === requestContext) {
+        setMeals((current) => [...current, saved])
+        setMealName('')
+        setMealCalories('')
+      }
+    } catch (error) {
+      if (currentContextRef.current === requestContext) setMealError(`Meal not saved: ${error.message}`)
+    } finally {
+      setMealPending(false)
+    }
+  }
+
+  async function removeMeal(mealId) {
+    if (mealPending || mealLoading || loadedMealsFor !== currentContext) return
+    const requestContext = currentContext
+    const userId = user.id
+    setMealPending(true)
+    setMealError('')
+    try {
+      await deleteMeal(userId, mealId)
+      if (currentContextRef.current === requestContext) {
+        setMeals((current) => current.filter((meal) => meal.id !== mealId))
+      }
+    } catch (error) {
+      if (currentContextRef.current === requestContext) setMealError(`Meal not deleted: ${error.message}`)
+    } finally {
+      setMealPending(false)
+    }
+  }
+
+  return (
   <>
   {/* Wlecome message and Logout button */}
   <div className="dashboard-header">
@@ -403,20 +457,14 @@ export default function App() {
   </div>
       {/* Main navigation for GatorGains */}
       <nav className="main-nav" aria-label="Main Dashboardnavigation">
-        <button
-          type="button"
-          className={activeTab === 'progress' ? 'nav-button active' : 'nav-button'}
-          onClick={() => setActiveTab('progress')}
-          >
-          Progress
-          </button>
-          <button
-          type="button"
-          className={activeTab === 'nutrition' ? 'nav-button active' : 'nav-button'}
-          onClick={() => setActiveTab('nutrition')}
-          >
-          Nutrition
-          </button>
+        {[
+          ['progress', 'Progress'], ['nutrition', 'Nutrition'],
+          ['profile', 'Profile'], ['workout', 'Workout'],
+          ...(role === 'admin' ? [['admin', 'Manage exercises']] : []),
+        ].map(([tab, label]) => <button key={tab} type="button"
+          className={activeTab === tab ? 'nav-button active' : 'nav-button'}
+          aria-current={activeTab === tab ? 'page' : undefined}
+          onClick={() => setActiveTab(tab)}>{label}</button>)}
           </nav>
 
 
@@ -430,6 +478,10 @@ export default function App() {
         />
       )}
 
+      {activeTab === 'profile' && <Profile userId={user.id} />}
+      {activeTab === 'workout' && <Workout goal={goal} openNutrition={() => setActiveTab('nutrition')} />}
+      {activeTab === 'admin' && role === 'admin' && <ExerciseAdmin />}
+
       {activeTab === 'nutrition' && (
       <section className="panel" aria-labelledby="meals-title">
         <h2 id="meals-title">Daily meal journal</h2>
@@ -442,7 +494,7 @@ export default function App() {
           <button type="button" className="secondary-button" disabled={mealPending}
             onClick={() => setSelectedDate(localDateKey())}>Today</button>
         </nav>
-        <p className="hint">Meals are saved to your account for the selected date. Daily calorie targets are not saved yet.</p>
+        <p className="hint">Meals are saved to your account for the selected date.</p>
         <form onSubmit={addMeal} noValidate>
           <label htmlFor="meal-name">Meal name</label>
           <input id="meal-name" value={mealName} onChange={(event) => setMealName(event.target.value)} placeholder="Lunch" />
@@ -454,12 +506,22 @@ export default function App() {
           </button>
         </form>
 
-        <div className="target-row">
-          <label htmlFor="daily-target">Daily target (this session)</label>
-          <input id="daily-target" type="number" min="1" step="1" value={targetInput}
-            onChange={(event) => setTargetInput(event.target.value)} />
-          <button type="button" className="secondary-button" onClick={updateTarget}>Update total</button>
-        </div>
+        <h3>Fitness goal and calorie target</h3>
+        {goalError && <p className="error" role="alert">{goalError}</p>}
+        {goalMessage && <p role="status">{goalMessage}</p>}
+        {!goalReady && !goalError && <p role="status">Loading saved fitness goal…</p>}
+        {goalReady && <form onSubmit={updateTarget}>
+          <label htmlFor="fitness-goal">Fitness goal</label>
+          <select id="fitness-goal" required value={goalInput} disabled={goalSaving}
+            onChange={(event) => setGoalInput(event.target.value)}>
+            <option value="">Choose a goal</option>
+            {Object.entries(goals).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <label htmlFor="daily-target">Daily calorie target</label>
+          <input id="daily-target" required type="number" min="1" max="2147483647" step="1"
+            value={targetInput} disabled={goalSaving} onChange={(event) => setTargetInput(event.target.value)} />
+          <button disabled={goalSaving}>{goalSaving ? 'Saving…' : 'Save fitness goal'}</button>
+        </form>}
 
         {mealLoading && <p role="status">Loading saved meals…</p>}
         {!mealLoading && loadedMealsFor === currentContext && meals.length === 0 && (
@@ -488,10 +550,5 @@ export default function App() {
       </section>
         )}
        </>
-      )}
-      <p className="dev-status">Python API: <strong>{apiStatus}</strong> · Supabase: <strong>{supabase ? 'Configured' : 'Not configured'}</strong></p>
-      <p className="note">Signup uses temporary browser-only rules (.edu email, 8-character password). These are not secure signup restrictions; the team still needs to enforce its agreed policy through authentication.</p>
-     
-    </main>
-    
-  )}
+  )
+}

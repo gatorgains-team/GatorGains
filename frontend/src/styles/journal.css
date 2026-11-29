@@ -14,3 +14,30 @@
   flex: 1 1 auto;
   margin: 0;
 }
+
+.main-nav {
+  flex-wrap: wrap;
+}
+
+.panel select,
+.panel textarea {
+  display: block;
+  width: 100%;
+  padding: 0.65rem;
+  border: 1px solid #aebacf;
+  border-radius: 0.4rem;
+  font: inherit;
+}
+
+.panel textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+
+.exercise-list li {
+  margin-bottom: 1rem;
+}
+
+.exercise-list p {
+  margin: 0.3rem 0;
+}
