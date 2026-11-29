@@ -1,5 +1,4 @@
-// Temporary UX rules. Real signup policies must also be enforced securely
-// by the authentication service, not just by browser-side JavaScript.
+// Mirror the signup checks configured in Supabase Auth for immediate form feedback.
 export function validateSignup(email, password) {
   const normalizedEmail = email.trim().toLowerCase()
   const errors = {}
@@ -9,7 +8,7 @@ export function validateSignup(email, password) {
   } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
     errors.email = 'Enter a valid email address.'
   } else if (!normalizedEmail.endsWith('.edu')) {
-    errors.email = 'Use a college .edu email address (temporary rule).'
+    errors.email = 'Use a college .edu email address.'
   }
 
   if (!password) {

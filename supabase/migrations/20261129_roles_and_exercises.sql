@@ -1,5 +1,10 @@
 begin;
 
+-- Explicit Data API grants for projects without legacy default grants.
+-- The original owner-only RLS policies continue to restrict all rows.
+grant select, insert, update on public.profiles, public.fitness_goals to authenticated;
+grant select, insert, update, delete on public.meal_logs to authenticated;
+
 -- Accounts without an explicit override are Members. Only database operators
 -- can grant or revoke Administrator access.
 create table public.administrators (

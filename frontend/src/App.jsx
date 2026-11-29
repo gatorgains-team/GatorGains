@@ -67,7 +67,7 @@ export default function App() {
     const { data: { subscription } } =
       supabase.auth.onAuthStateChange((_event, session) => {
         if (active) {
-          setUser(session?. user ?? null)
+          setUser(session?.user ?? null)
           setAuthLoading(false)
         }
       })
@@ -245,11 +245,9 @@ export default function App() {
   )}
       {!authLoading && user && <Dashboard key={user.id} user={user} handleLogout={handleLogout} />}
       <p className="dev-status">Python API: <strong>{apiStatus}</strong> · Supabase: <strong>{supabase ? 'Configured' : 'Not configured'}</strong></p>
-      <p className="note">Signup uses temporary browser-only rules (.edu email, 8-character password). These are not secure signup restrictions; the team still needs to enforce its agreed policy through authentication.</p>
-     
     </main>
-    
-  )}
+  )
+}
 
 function Dashboard({ user, handleLogout }) {
   const [selectedDate, setSelectedDate] = useState(localDateKey)
@@ -456,7 +454,7 @@ function Dashboard({ user, handleLogout }) {
     <button type="button" onClick={handleLogout}>Logout</button>
   </div>
       {/* Main navigation for GatorGains */}
-      <nav className="main-nav" aria-label="Main Dashboardnavigation">
+      <nav className="main-nav" aria-label="Dashboard">
         {[
           ['progress', 'Progress'], ['nutrition', 'Nutrition'],
           ['profile', 'Profile'], ['workout', 'Workout'],
