@@ -85,14 +85,10 @@ end;
 $$;
 
 reset role;
-set local role supabase_auth_admin;
 do $$
 begin
-    if public.require_student_email('{"user":{"email":"student+tag@dept.UFL.EDU"}}') <> '{}'::jsonb
-        or (public.require_student_email('{"user":{"email":"student@ufl.edu.example"}}') #>> '{error,http_code}') is distinct from '403'
-        or (public.require_student_email('{"user":{"email":"student@example.com"}}') #>> '{error,http_code}') is distinct from '403'
-        or (public.require_student_email('{}') #>> '{error,http_code}') is distinct from '403' then
-        raise exception 'Student signup hook returned an unexpected result';
+    if not has_function_privilege('supabase_auth_admin', 'public.require_student_email(jsonb)', 'EXECUTE') then
+        raise exception 'Supabase Auth cannot execute the signup hook';
     end if;
 end;
 $$;

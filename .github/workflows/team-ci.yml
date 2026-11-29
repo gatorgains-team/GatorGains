@@ -62,7 +62,7 @@ jobs:
           supabase status -o env > "$RUNNER_TEMP/gatorgains-supabase.env"
           source "$RUNNER_TEMP/gatorgains-supabase.env"
           export SUPABASE_URL="$API_URL"
-          export SUPABASE_PUBLISHABLE_KEY="$ANON_KEY"
+          export SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
           export GATORGAINS_SUPABASE_INTEGRATION=1
           cd backend
           python -m pytest -q tests/test_supabase_integration.py
