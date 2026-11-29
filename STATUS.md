@@ -11,6 +11,10 @@
 
 The existing sign-in, meal journal, dashboard, and public calorie summary API are available. The calorie summary computes totals from the request payload. Profiles, goals, and meals remain private to their owners, including when the caller is an Administrator.
 
+## Shared Supabase status
+
+The shared project is active. Its migration history matches this branch, including the original two migrations applied during the first sprint. The hosted exercise catalog contains 16 exercises, and the hosted database passed its transactional role and private-data policy checks. Hosted Auth settings and the live application sign-in check are pending.
+
 ## Local setup
 
 1. Apply the Supabase migrations to a development project. An existing GatorGains database should only receive migrations it has yet to apply.
