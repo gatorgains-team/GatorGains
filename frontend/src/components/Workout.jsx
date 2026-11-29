@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { authenticatedApi, goals } from '../lib/account.js'
 
-export default function Workout({ goal, openNutrition }) {
+export default function Workout({ goal, experience, openNutrition, onRoutine }) {
   const [duration, setDuration] = useState('15')
   const [equipment, setEquipment] = useState('none')
   const [result, setResult] = useState(null)
@@ -13,12 +13,19 @@ export default function Workout({ goal, openNutrition }) {
     event.preventDefault()
     setPending(true)
     setResult(null)
+    onRoutine(null)
     setError('')
     try {
       const plan = await authenticatedApi('/api/workouts/recommend', {
-        method: 'POST', body: { duration: Number(duration), equipment, goal },
+        method: 'POST', body: { duration: Number(duration), equipment, goal, experience },
       })
       setResult({ goal, plan })
+      if (plan.exercises.length) onRoutine({
+        duration: plan.duration,
+        notes: plan.exercises.map((exercise) =>
+          `${exercise.name} · ${exercise.sets} sets · ${exercise.reps ? `${exercise.reps} reps` : `${exercise.seconds} sec`}`,
+        ).join('\n'),
+      })
     } catch (failure) {
       setError(failure.message)
     } finally {
@@ -29,7 +36,7 @@ export default function Workout({ goal, openNutrition }) {
   return <section className="panel">
     <h2>Workout</h2>
     {goal ? <form onSubmit={recommend}>
-      <p>Fitness goal · {goals[goal]}</p>
+      <p>Fitness goal · {goals[goal]}{experience && ` · Experience: ${experience}`}</p>
       <label>Duration
         <select value={duration} disabled={pending} onChange={(event) => setDuration(event.target.value)}>
           <option value="15">15 minutes</option>

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { getMealsForDate, saveMeal, deleteMeal } from './mealLogs.js'
+import { getMealsForDate, saveMeal, updateMeal, deleteMeal } from './mealLogs.js'
 
 const { from } = vi.hoisted(() => ({ from: vi.fn() }))
 vi.mock('./supabase.js', () => ({ supabase: { from } }))
@@ -9,7 +9,7 @@ const row = { id: 'meal-1', meal_name: 'Lunch', calories: 450, log_date: day, lo
 const meal = { id: row.id, name: row.meal_name, calories: row.calories, logDate: day, loggedAt: row.logged_at }
 
 function query(result) {
-  const builder = Object.fromEntries(['select', 'eq', 'order', 'insert', 'single', 'delete']
+  const builder = Object.fromEntries(['select', 'eq', 'order', 'insert', 'update', 'single', 'delete']
     .map((method) => [method, vi.fn().mockReturnThis()]))
   builder.then = (resolve) => Promise.resolve(result).then(resolve)
   from.mockReturnValue(builder)
@@ -58,4 +58,13 @@ it('propagates database errors and detects a missing delete', async () => {
   await expect(deleteMeal('member-1', row.id)).rejects.toBe(error)
   query({ data: [] })
   await expect(deleteMeal('member-1', row.id)).rejects.toThrow(/not found/)
+})
+
+it('updates meal fields without changing owner or date', async () => {
+  const updated = { ...row, meal_name: 'Dinner', calories: 600 }
+  const builder = query({ data: updated })
+  await expect(updateMeal('member-1', row.id, { name: ' Dinner ', calories: 600 }))
+    .resolves.toEqual({ ...meal, name: 'Dinner', calories: 600 })
+  expect(builder.update).toHaveBeenCalledWith({ meal_name: 'Dinner', calories: 600 })
+  expect(builder.eq.mock.calls).toEqual([['user_id', 'member-1'], ['id', row.id]])
 })

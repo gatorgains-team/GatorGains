@@ -19,6 +19,13 @@ insert into public.meal_logs (user_id, meal_name, calories, log_date) values
     ('00000000-0000-4000-8000-000000000001', 'Member lunch', 450, '2026-11-29'),
     ('00000000-0000-4000-8000-000000000002', 'Admin lunch', 500, '2026-11-29');
 
+insert into public.workout_logs (user_id, title, duration, log_date) values
+    ('00000000-0000-4000-8000-000000000001', 'Member routine', 15, '2026-11-29'),
+    ('00000000-0000-4000-8000-000000000002', 'Admin routine', 30, '2026-11-29');
+insert into public.weight_logs (user_id, weight_kg, log_date) values
+    ('00000000-0000-4000-8000-000000000001', 78.5, '2026-11-29'),
+    ('00000000-0000-4000-8000-000000000002', 83.2, '2026-11-29');
+
 set local role anon;
 do $$
 begin
@@ -43,6 +50,14 @@ begin
     end if;
     update public.exercises set instructions = 'Unauthorized' where name = 'Goblet squat';
     if found then raise exception 'Member modified catalog'; end if;
+    delete from public.exercises where name = 'Goblet squat';
+    if found then raise exception 'Member removed a catalog exercise'; end if;
+    begin
+        insert into public.exercises (name,instructions,equipment,difficulty,muscle_group,emphasis,sets,reps)
+        values ('Unauthorized exercise','test','none','beginner','Core','strength',2,10);
+        raise exception 'Member inserted a catalog exercise';
+    exception when insufficient_privilege then null;
+    end;
     begin
         insert into public.administrators values (auth.uid());
         raise exception 'Member assigned own administrator role';
@@ -62,6 +77,30 @@ begin
     if found then raise exception 'Member modified another goal'; end if;
     delete from public.meal_logs where user_id = '00000000-0000-4000-8000-000000000002';
     if found then raise exception 'Member deleted another meal'; end if;
+    if (select count(*) from public.workout_logs) <> 1
+        or (select count(*) from public.weight_logs) <> 1
+        or exists (select 1 from public.workout_logs where user_id <> auth.uid())
+        or exists (select 1 from public.weight_logs where user_id <> auth.uid()) then
+        raise exception 'Member activity history isolation failed';
+    end if;
+    update public.workout_logs set duration = 25 where user_id = '00000000-0000-4000-8000-000000000002';
+    if found then raise exception 'Member edited another user''s workout'; end if;
+    update public.weight_logs set weight_kg = 77 where user_id = auth.uid();
+    if not found then raise exception 'Member cannot edit their weight'; end if;
+    if not exists (select 1 from public.meal_ideas)
+        or not exists (select 1 from public.workout_plans) then
+        raise exception 'Member cannot read shared content';
+    end if;
+    update public.meal_ideas set title = 'Unauthorized write' where cooking = 'No cooking';
+    if found then raise exception 'Member edited shared meal ideas'; end if;
+    delete from public.workout_plans where duration = 15;
+    if found then raise exception 'Member removed a shared workout plan'; end if;
+    begin
+        insert into public.workout_plans (title,instructions,duration,equipment,difficulty)
+        values ('Unauthorized plan','test',15,'none','beginner');
+        raise exception 'Member inserted a shared workout plan';
+    exception when insufficient_privilege then null;
+    end;
 end;
 $$;
 
@@ -71,6 +110,16 @@ begin
     if public.current_app_role() is distinct from 'admin' then raise exception 'Admin role missing'; end if;
     update public.exercises set instructions = 'Updated by authorized operator' where name = 'Goblet squat';
     if not found then raise exception 'Admin cannot update exercise'; end if;
+    update public.meal_ideas set cost_cents = 199 where title = 'Yogurt and banana oats';
+    if not found then raise exception 'Administrator cannot update a meal idea'; end if;
+    insert into public.workout_plans (title,instructions,duration,equipment,difficulty)
+        values ('Temporary administrator plan','test',15,'none','beginner');
+    delete from public.workout_plans where title = 'Temporary administrator plan';
+    if not found then raise exception 'Administrator cannot remove a workout plan'; end if;
+    if exists (select 1 from public.workout_logs where user_id <> auth.uid())
+        or exists (select 1 from public.weight_logs where user_id <> auth.uid()) then
+        raise exception 'Administrator can see another account''s activity history';
+    end if;
     if exists (select 1 from public.profiles where user_id <> auth.uid())
         or exists (select 1 from public.fitness_goals where user_id <> auth.uid())
         or exists (select 1 from public.meal_logs where user_id <> auth.uid()) then

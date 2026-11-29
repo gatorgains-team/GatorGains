@@ -11,7 +11,7 @@ const levels = [
   ['experience_level', 'Experience level', ['Beginner', 'Intermediate', 'Advanced']],
 ]
 
-export default function Profile({ userId }) {
+export default function Profile({ userId, onSaved }) {
   const [values, setValues] = useState(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -40,10 +40,12 @@ export default function Profile({ userId }) {
     const fields = Object.fromEntries([
       ...measurements.map(([name]) => [name, Number(values[name])]),
       ...levels.map(([name]) => [name, values[name]]),
+      ['energy_equation', values.energy_equation || null],
     ])
     try {
       await saveAccountRecord('profiles', userId, fields)
       setMessage('Profile saved.')
+      onSaved(fields)
     } catch (failure) {
       setError(failure.message)
     } finally {
@@ -69,6 +71,13 @@ export default function Profile({ userId }) {
           {options.map((option) => <option key={option}>{option}</option>)}
         </select>
       </label>)}
+      <label>Calorie estimate equation (optional)
+        <select name="energy_equation" value={values.energy_equation ?? ''} onChange={change}>
+          <option value="">Manual calorie target only</option>
+          <option value="female">Female equation</option>
+          <option value="male">Male equation</option>
+        </select>
+      </label>
       <button disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
     </form>}
   </section>
