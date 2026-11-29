@@ -60,6 +60,8 @@ def test_live_signup_workouts_and_two_account_authorization(monkeypatch):
             "profiles": {"age": 22},
             "fitness_goals": {"goal": "gain_muscle", "daily_calorie_target": 2200},
             "meal_logs": {"meal_name": "Lunch", "calories": 450, "log_date": "2026-11-29"},
+            "workout_logs": {"title": "Completed workout", "duration": 15, "log_date": "2026-11-29"},
+            "weight_logs": {"weight_kg": 80.5, "log_date": "2026-11-29"},
         }.items():
             path = f"/rest/v1/{table}"
             response = supabase.post(path, headers=admin_headers, json={"user_id": str(admin_id), **values})
@@ -68,6 +70,19 @@ def test_live_signup_workouts_and_two_account_authorization(monkeypatch):
             assert own.is_success and len(own.json()) == 1
             other = supabase.get(path, headers=member_headers, params={"user_id": f"eq.{admin_id}"})
             assert other.is_success and other.json() == []
+
+        for table, data in {
+            "meal_ideas": {"title": "Test idea", "instructions": "Test instructions", "cooking": "No cooking",
+                          "cost_cents": 200, "calories": 250, "protein_g": 15, "carbs_g": 30, "fat_g": 8},
+            "workout_plans": {"title": "Test plan", "instructions": "Test instructions",
+                              "duration": 15, "equipment": "none", "difficulty": "beginner"},
+        }.items():
+            path = f"/rest/v1/{table}"
+            assert supabase.post(path, headers=member_headers, json=data).status_code == 403
+            created = supabase.post(path, headers=admin_headers, json=data)
+            assert created.status_code == 201, created.text
+            visible = supabase.get(path, headers=member_headers, params={"title": f"eq.{data['title']}"})
+            assert visible.status_code == 200 and len(visible.json()) == 1
 
         denied = supabase.post("/rest/v1/administrators", headers=member_headers, json={"user_id": str(member_id)})
         assert denied.status_code == 403, denied.text

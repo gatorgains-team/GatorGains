@@ -31,7 +31,6 @@ export default function ProgressTab({ summary, selectedDate, loading = false, er
                     <p>{Math.round(percentage)}% of daily calorie target</p>
                 </>
             )}
-            <p className="hint">Workout and weight progress will appear when those features are available.</p>
         </section>
     )
 }

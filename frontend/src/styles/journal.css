@@ -41,3 +41,34 @@
 .exercise-list p {
   margin: 0.3rem 0;
 }
+
+.content-card {
+  border-top: 1px solid #dce6e0;
+  margin-top: 1rem;
+  padding-top: 0.5rem;
+}
+
+.preserve-lines {
+  white-space: pre-line;
+}
+
+.panel fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.panel fieldset button + button {
+  margin-left: 0.5rem;
+}
+
+.inline-check {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.panel .inline-check input {
+  width: auto;
+}

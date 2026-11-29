@@ -17,6 +17,7 @@ class WorkoutRequest(BaseModel):
     duration: Literal[15, 30]
     equipment: Literal["none", "dumbbells", "gym"]
     goal: Literal["lose_weight", "maintain_weight", "gain_muscle"]
+    experience: Literal["beginner", "intermediate", "advanced"] | None = None
 
 
 class ExerciseUpdate(BaseModel):
@@ -37,13 +38,32 @@ def recommend(workout: WorkoutRequest, session: CurrentSession):
         "dumbbells": "in.(none,dumbbells)",
         "gym": "in.(none,dumbbells,gym)",
     }
+    difficulty_filters = {
+        "beginner": "eq.beginner",
+        "intermediate": "in.(beginner,intermediate)",
+        "advanced": None,
+        None: "in.(beginner,intermediate)",
+    }
+    allowed = {
+        "beginner": {"beginner"},
+        "intermediate": {"beginner", "intermediate"},
+        "advanced": {"beginner", "intermediate", "advanced"},
+        None: {"beginner", "intermediate"},
+    }
+    difficulty_filter = difficulty_filters[workout.experience]
     exercises = session.request("GET", CATALOG, params={
         "select": FIELDS,
         "equipment": equipment[workout.equipment],
         "order": "name.asc,id.asc",
+        **({"difficulty": difficulty_filter} if difficulty_filter else {}),
     })
     by_emphasis = {"strength": [], "conditioning": []}
-    exercises.sort(key=lambda exercise: exercise["equipment"] != workout.equipment)
+    exercises = [exercise for exercise in exercises if exercise["difficulty"] in allowed[workout.experience]]
+    difficulty_order = {"advanced": 0, "intermediate": 1, "beginner": 2}
+    exercises.sort(key=lambda exercise: (
+        exercise["equipment"] != workout.equipment,
+        difficulty_order[exercise["difficulty"]] if workout.experience else 0,
+    ))
     for exercise in exercises:
         by_emphasis[exercise["emphasis"]].append(exercise)
     plan = {

@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase, signUp, logIn, logOut } from './lib/supabase.js'
 import { validateSignup } from './lib/validation.js'
 import { localDateKey, shiftDateKey, formatDateKey } from './lib/dateUtils.js'
-import { getMealsForDate, saveMeal, deleteMeal } from './lib/mealLogs.js'
+import { getMealsForDate, saveMeal, updateMeal, deleteMeal } from './lib/mealLogs.js'
 import ProgressTab from './components/progressTab.jsx'
 import { authenticatedApi, goals, loadAccountRecord, saveAccountRecord } from './lib/account.js'
 import Profile from './components/Profile.jsx'
 import Workout from './components/Workout.jsx'
 import ExerciseAdmin from './components/ExerciseAdmin.jsx'
+import { CalorieHistory, WeightHistory, WorkoutHistory } from './components/ActivityHistory.jsx'
+import { ManageContent, MealIdeas, WorkoutPlans } from './components/SharedContent.jsx'
+import { estimateCalories } from './lib/energy.js'
 import './styles/journal.css'
 
 
@@ -253,8 +256,13 @@ function Dashboard({ user, handleLogout }) {
   const [selectedDate, setSelectedDate] = useState(localDateKey)
   const [mealName, setMealName] = useState('')
   const [mealCalories, setMealCalories] = useState('')
+  const [editingMeal, setEditingMeal] = useState(null)
+  const [profile, setProfile] = useState(null)
+  const [routine, setRoutine] = useState(null)
+  const [useEstimate, setUseEstimate] = useState(false)
+  const [estimateInput, setEstimateInput] = useState(false)
   const [targetInput, setTargetInput] = useState('2000')
-  const [dailyTarget, setDailyTarget] = useState(2000)
+  const [manualTarget, setManualTarget] = useState(2000)
   const [goal, setGoal] = useState('')
   const [goalInput, setGoalInput] = useState('')
   const [goalReady, setGoalReady] = useState(false)
@@ -274,7 +282,19 @@ function Dashboard({ user, handleLogout }) {
   const currentContext = `${user?.id ?? ''}|${selectedDate}`
   currentContextRef.current = currentContext
 
-  const [activeTab, setActiveTab] = useState('progress') //tracks which section of GatorGains is being displayed to the user
+  const [activeTab, setActiveTab] = useState('progress')
+  const suggestedTarget = estimateCalories(profile, goalInput)
+  const dailyTarget = (useEstimate && estimateCalories(profile, goal)) || manualTarget
+  const experience = profile?.experience_level?.toLowerCase()
+  const savedExperience = ['beginner', 'intermediate', 'advanced'].includes(experience) ? experience : null
+
+  useEffect(() => {
+    let current = true
+    loadAccountRecord('profiles', user.id).then((row) => {
+      if (current) setProfile(row)
+    }).catch(() => {})
+    return () => { current = false }
+  }, [user.id])
 
   useEffect(() => {
     let current = true
@@ -284,7 +304,9 @@ function Dashboard({ user, handleLogout }) {
       const target = row?.daily_calorie_target > 0 ? row.daily_calorie_target : 2000
       setGoal(savedGoal)
       setGoalInput(savedGoal)
-      setDailyTarget(target)
+      setManualTarget(target)
+      setUseEstimate(row?.use_estimated_target === true)
+      setEstimateInput(row?.use_estimated_target === true)
       setTargetInput(String(target))
       setGoalReady(true)
     }).catch((error) => {
@@ -318,6 +340,9 @@ function Dashboard({ user, handleLogout }) {
     setMeals([])
     setSummary(null)
     setMealError('')
+    setEditingMeal(null)
+    setMealName('')
+    setMealCalories('')
 
     getMealsForDate(user.id, selectedDate)
       .then((savedMeals) => {
@@ -380,8 +405,12 @@ function Dashboard({ user, handleLogout }) {
   async function updateTarget(event) {
     event.preventDefault()
     if (!goalReady || goalSaving) return
-    const value = Number(targetInput)
+    const value = estimateInput ? suggestedTarget : Number(targetInput)
     setGoalMessage('')
+    if (estimateInput && suggestedTarget === null) {
+      setGoalError('Complete the calorie estimate fields in Profile or enter a manual target.')
+      return
+    }
     if (!Object.hasOwn(goals, goalInput) || !Number.isInteger(value) || value < 1 || value > 2147483647) {
       setGoalError('Choose a fitness goal and enter a valid whole-number daily calorie target.')
       return
@@ -389,9 +418,14 @@ function Dashboard({ user, handleLogout }) {
     setGoalError('')
     setGoalSaving(true)
     try {
-      await saveAccountRecord('fitness_goals', user.id, { goal: goalInput, daily_calorie_target: value })
+      await saveAccountRecord('fitness_goals', user.id, {
+        goal: goalInput, daily_calorie_target: value, use_estimated_target: estimateInput,
+      })
       setGoal(goalInput)
-      setDailyTarget(value)
+      setManualTarget(value)
+      setTargetInput(String(value))
+      setUseEstimate(estimateInput)
+      setRoutine(null)
       setGoalMessage('Fitness goal and calorie target saved.')
     } catch (error) {
       setGoalError(error.message)
@@ -400,11 +434,11 @@ function Dashboard({ user, handleLogout }) {
     }
   }
 
-  async function addMeal(event) {
+  async function submitMeal(event) {
     event.preventDefault()
     if (mealPending || mealLoading || loadedMealsFor !== currentContext) return
     const calories = Number(mealCalories)
-    if (!mealName.trim() || mealCalories.trim() === '' || !Number.isSafeInteger(calories) || calories < 0) {
+    if (!mealName.trim() || mealCalories.trim() === '' || !Number.isSafeInteger(calories) || calories < 0 || calories > 2147483647) {
       setMealError('Enter a meal name and a nonnegative whole-number calorie amount.')
       return
     }
@@ -414,17 +448,33 @@ function Dashboard({ user, handleLogout }) {
     setMealPending(true)
     setMealError('')
     try {
-      const saved = await saveMeal(userId, mealDate, { name: mealName, calories })
+      const values = { name: mealName, calories }
+      const saved = editingMeal ? await updateMeal(userId, editingMeal, values)
+        : await saveMeal(userId, mealDate, values)
       if (currentContextRef.current === requestContext) {
-        setMeals((current) => [...current, saved])
-        setMealName('')
-        setMealCalories('')
+        setMeals((current) => editingMeal
+          ? current.map((meal) => meal.id === saved.id ? saved : meal)
+          : [...current, saved])
+        clearMealDraft()
       }
     } catch (error) {
       if (currentContextRef.current === requestContext) setMealError(`Meal not saved: ${error.message}`)
     } finally {
       setMealPending(false)
     }
+  }
+
+  function clearMealDraft() {
+    setEditingMeal(null)
+    setMealName('')
+    setMealCalories('')
+  }
+
+  function logIdea(idea) {
+    setEditingMeal(null)
+    setMealName(idea.title)
+    setMealCalories(String(idea.calories))
+    setActiveTab('nutrition')
   }
 
   async function removeMeal(mealId) {
@@ -437,6 +487,7 @@ function Dashboard({ user, handleLogout }) {
       await deleteMeal(userId, mealId)
       if (currentContextRef.current === requestContext) {
         setMeals((current) => current.filter((meal) => meal.id !== mealId))
+        if (editingMeal === mealId) clearMealDraft()
       }
     } catch (error) {
       if (currentContextRef.current === requestContext) setMealError(`Meal not deleted: ${error.message}`)
@@ -457,8 +508,8 @@ function Dashboard({ user, handleLogout }) {
       <nav className="main-nav" aria-label="Dashboard">
         {[
           ['progress', 'Progress'], ['nutrition', 'Nutrition'],
-          ['profile', 'Profile'], ['workout', 'Workout'],
-          ...(role === 'admin' ? [['admin', 'Manage exercises']] : []),
+          ['profile', 'Profile'], ['workout', 'Workout'], ['mealIdeas', 'Meal ideas'],
+          ...(role === 'admin' ? [['admin', 'Manage content']] : []),
         ].map(([tab, label]) => <button key={tab} type="button"
           className={activeTab === tab ? 'nav-button active' : 'nav-button'}
           aria-current={activeTab === tab ? 'page' : undefined}
@@ -468,40 +519,52 @@ function Dashboard({ user, handleLogout }) {
 
 
       {activeTab === 'progress' && (
+        <>
+        <DateNavigation date={selectedDate} setDate={setSelectedDate} disabled={mealPending} label="Progress date" />
         <ProgressTab
           summary={loadedMealsFor === currentContext ? summary : null}
           selectedDate={formatDateKey(selectedDate)}
           loading={mealLoading || summaryPending || (loadedMealsFor !== currentContext && !mealError)}
           error={mealError || summaryError}
         />
+        <WorkoutHistory key={selectedDate} userId={user.id} selectedDate={selectedDate} />
+        <WeightHistory userId={user.id} />
+        <CalorieHistory userId={user.id} selectedDate={selectedDate} />
+        </>
       )}
 
-      {activeTab === 'profile' && <Profile userId={user.id} />}
-      {activeTab === 'workout' && <Workout goal={goal} openNutrition={() => setActiveTab('nutrition')} />}
-      {activeTab === 'admin' && role === 'admin' && <ExerciseAdmin />}
+      {activeTab === 'profile' && <Profile userId={user.id} onSaved={(values) => {
+        setProfile(values)
+        setRoutine(null)
+      }} />}
+      {activeTab === 'workout' && <>
+        <Workout key={`${goal}|${savedExperience}`} goal={goal} experience={savedExperience}
+          onRoutine={setRoutine} openNutrition={() => setActiveTab('nutrition')} />
+        <WorkoutHistory userId={user.id} routine={routine} />
+        <WorkoutPlans onChoose={(plan) => {
+          setRoutine({ duration: plan.duration, title: plan.title, notes: plan.instructions })
+          document.getElementById('workout-history')?.scrollIntoView({ block: 'start' })
+        }} />
+      </>}
+      {activeTab === 'mealIdeas' && <MealIdeas onLog={logIdea} />}
+      {activeTab === 'admin' && role === 'admin' && <><ExerciseAdmin /><ManageContent /></>}
 
       {activeTab === 'nutrition' && (
       <section className="panel" aria-labelledby="meals-title">
         <h2 id="meals-title">Daily meal journal</h2>
-        <nav className="journal-date-nav" aria-label="Meal journal date">
-          <button type="button" className="secondary-button" disabled={mealPending}
-            onClick={() => setSelectedDate((date) => shiftDateKey(date, -1))}>Previous Day</button>
-          <strong aria-live="polite">{formatDateKey(selectedDate)}</strong>
-          <button type="button" className="secondary-button" disabled={mealPending}
-            onClick={() => setSelectedDate((date) => shiftDateKey(date, 1))}>Next Day</button>
-          <button type="button" className="secondary-button" disabled={mealPending}
-            onClick={() => setSelectedDate(localDateKey())}>Today</button>
-        </nav>
+        <DateNavigation date={selectedDate} setDate={setSelectedDate} disabled={mealPending} label="Meal journal date" />
         <p className="hint">Meals are saved to your account for the selected date.</p>
-        <form onSubmit={addMeal} noValidate>
+        <form onSubmit={submitMeal} noValidate>
           <label htmlFor="meal-name">Meal name</label>
           <input id="meal-name" value={mealName} onChange={(event) => setMealName(event.target.value)} placeholder="Lunch" />
           <label htmlFor="meal-calories">Calories</label>
           <input id="meal-calories" type="number" min="0" step="1" value={mealCalories}
             onChange={(event) => setMealCalories(event.target.value)} placeholder="450" />
           <button type="submit" disabled={mealPending || mealLoading || loadedMealsFor !== currentContext}>
-            {mealPending ? 'Saving…' : 'Add meal'}
+            {mealPending ? 'Saving…' : editingMeal ? 'Save meal changes' : 'Add meal'}
           </button>
+          {editingMeal && <button type="button" className="secondary-button" disabled={mealPending}
+            onClick={clearMealDraft}>Cancel edit</button>}
         </form>
 
         <h3>Fitness goal and calorie target</h3>
@@ -515,9 +578,19 @@ function Dashboard({ user, handleLogout }) {
             <option value="">Choose a goal</option>
             {Object.entries(goals).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-          <label htmlFor="daily-target">Daily calorie target</label>
-          <input id="daily-target" required type="number" min="1" max="2147483647" step="1"
-            value={targetInput} disabled={goalSaving} onChange={(event) => setTargetInput(event.target.value)} />
+          {suggestedTarget !== null
+            ? <p className="hint">Estimated daily target from your profile and goal: {suggestedTarget} cal.</p>
+            : <p className="hint">For an estimate, choose a goal and fill out the calorie equation fields in Profile.</p>}
+          <label className="inline-check">
+            <input type="checkbox" checked={estimateInput} disabled={goalSaving}
+              onChange={(event) => setEstimateInput(event.target.checked)} />
+            Use the estimate and update it when my profile or goal changes
+          </label>
+          {!estimateInput && <>
+            <label htmlFor="daily-target">Daily calorie target</label>
+            <input id="daily-target" required type="number" min="1" max="2147483647" step="1"
+              value={targetInput} disabled={goalSaving} onChange={(event) => setTargetInput(event.target.value)} />
+          </>}
           <button disabled={goalSaving}>{goalSaving ? 'Saving…' : 'Save fitness goal'}</button>
         </form>}
 
@@ -530,8 +603,17 @@ function Dashboard({ user, handleLogout }) {
             {meals.map((meal) => (
               <li key={meal.id}>
                 <span>{meal.name} — {meal.calories} cal</span>
-                <button type="button" className="text-button" disabled={mealPending}
-                  onClick={() => removeMeal(meal.id)}>Remove</button>
+                <div>
+                  <button type="button" className="text-button" disabled={mealPending}
+                    onClick={() => {
+                      setEditingMeal(meal.id)
+                      setMealName(meal.name)
+                      setMealCalories(String(meal.calories))
+                      document.getElementById('meal-name')?.focus()
+                    }}>Edit</button>
+                  <button type="button" className="text-button" disabled={mealPending}
+                    onClick={() => removeMeal(meal.id)}>Remove</button>
+                </div>
               </li>
             ))}
           </ul>
@@ -549,4 +631,16 @@ function Dashboard({ user, handleLogout }) {
         )}
        </>
   )
+}
+
+function DateNavigation({ date, setDate, disabled, label }) {
+  return <nav className="journal-date-nav" aria-label={label}>
+    <button type="button" className="secondary-button" disabled={disabled}
+      onClick={() => setDate((value) => shiftDateKey(value, -1))}>Previous Day</button>
+    <strong aria-live="polite">{formatDateKey(date)}</strong>
+    <button type="button" className="secondary-button" disabled={disabled}
+      onClick={() => setDate((value) => shiftDateKey(value, 1))}>Next Day</button>
+    <button type="button" className="secondary-button" disabled={disabled}
+      onClick={() => setDate(localDateKey())}>Today</button>
+  </nav>
 }

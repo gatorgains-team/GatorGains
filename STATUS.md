@@ -13,7 +13,7 @@ The existing sign-in, meal journal, dashboard, and public calorie summary API ar
 
 ## Shared Supabase status
 
-The shared project is active. Its migration history matches this branch, including the original two migrations applied during the first sprint. The hosted exercise catalog contains 16 exercises, and the hosted database passed its transactional role and private-data policy checks. Hosted Auth settings and the live application sign-in check are pending.
+The shared project is active. Its migration history matches this branch, including the original two migrations applied during the first sprint. The hosted exercise catalog contains 16 exercises, and the hosted database passed its transactional role and private-data policy checks. Hosted signup restrictions and separate Member and Administrator sessions were verified for the first MVP in issues #28 and #33.
 
 ## Local setup
 
@@ -48,3 +48,19 @@ GitHub Actions starts a disposable Supabase stack and runs database policy check
 - In `frontend/`, run `npm test` and `npm run build`.
 - On a disposable migrated Supabase database, run `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/access.sql` from the repository root. The test rolls back its fixtures.
 - For a deployment smoke test, sign in as two separate accounts, save and reload a profile and fitness goal, request routines using different equipment, verify that private records stay isolated, then use an admin account to update exercise instructions and confirm that a second session can see the change.
+
+## Original user stories
+
+The original [User Stories document](https://docs.google.com/document/d/1nAaKvEyHj6Gc2L4PjaS9qwJgXs1gb5n7OTuIuwfJyWc/edit) includes work beyond the first MVP. This follow-up completes the application flows below.
+
+| Stories | Application behavior |
+| --- | --- |
+| 1–3, 12 | Student signup, sessions, profile editing, Member and Administrator roles, and private per-account data. |
+| 4 | Nutrition can estimate a target from a saved adult profile and goal, or accept a manual target. The estimate uses the [Mifflin–St Jeor resting energy equation](https://pubmed.ncbi.nlm.nih.gov/2305711/) with approximate activity and goal adjustments. Automatic mode recalculates when the saved profile or goal changes. |
+| 5 | Add, edit, and remove meals by date. The daily calorie summary updates when a meal is saved. |
+| 6–7 | Workout recommendations use goal, saved experience, time, and equipment. Members can log a generated routine, a shared plan, or a manual workout, then edit and view their dated history. |
+| 8 | Meal Ideas shows estimated cost and nutrition per serving, with filters for price and cooking setup. Members can carry an idea into the meal journal. |
+| 9–10 | Progress shows daily calories, completed workouts for the selected date, dated weight entries and change over time, and a seven-day calorie history. |
+| 11 | Administrators can maintain exercise instructions, meal ideas and their nutrition information, and workout plan content. Members retain read access to shared content. |
+
+Run the new migration on the target Supabase project before using these screens. For a demo, save a profile, enable an estimated target in Nutrition, add and edit a meal, generate a workout as a beginner and then as an advanced user, log one workout and two weights on different dates, and confirm the entries appear in Progress. With an Administrator account, add a meal idea and a workout plan, then verify a Member can see them.

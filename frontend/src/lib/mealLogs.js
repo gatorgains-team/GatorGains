@@ -76,3 +76,17 @@ export async function deleteMeal(userId, mealId) {
   if (error) throw error
   if (!data?.length) throw new Error('Meal not found or not authorized for deletion.')
 }
+
+export async function updateMeal(userId, mealId, { name, calories }) {
+  requireUser(userId)
+  if (typeof mealId !== 'string' || !mealId.trim()) throw new Error('A saved meal ID is required.')
+  if (typeof name !== 'string' || !name.trim()) throw new Error('Enter a meal name.')
+  if (!Number.isSafeInteger(calories) || calories < 0 || calories > 2147483647) {
+    throw new Error('Calories must be a nonnegative whole number within the supported range.')
+  }
+  const { data, error } = await db().from('meal_logs')
+    .update({ meal_name: name.trim(), calories })
+    .eq('user_id', userId).eq('id', mealId).select(FIELDS).single()
+  if (error) throw error
+  return toMeal(data)
+}

@@ -9,14 +9,15 @@ EXERCISE_ID = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"
 CATALOG = [
     {
         "id": exercise_id, "name": exercise_id, "instructions": "Test movement",
-        "equipment": equipment, "difficulty": "beginner", "muscle_group": "Core",
+        "equipment": equipment, "difficulty": {"advanced": "advanced", EXERCISE_ID: "intermediate"}.get(exercise_id, "beginner"),
+        "muscle_group": "Core",
         "emphasis": emphasis, "sets": 2, "reps": 10, "seconds": None,
     }
     for exercise_id, equipment, emphasis in [
         ("a", "none", "strength"), ("b", "none", "conditioning"),
         ("c", "none", "strength"), ("d", "none", "conditioning"),
         ("e", "none", "strength"), ("f", "none", "conditioning"),
-        (EXERCISE_ID, "dumbbells", "strength"), ("h", "gym", "conditioning"),
+        (EXERCISE_ID, "dumbbells", "strength"), ("h", "gym", "conditioning"), ("advanced", "dumbbells", "strength"),
     ]
 ]
 WORKOUT = {"duration": 15, "equipment": "none", "goal": "gain_muscle"}
@@ -44,7 +45,7 @@ def api(monkeypatch):
         if request.method == "PATCH":
             assert request.url.params["id"] == f"eq.{EXERCISE_ID}"
             assert request.headers["Prefer"] == "return=representation"
-            return httpx.Response(200, json=[{**CATALOG[-2], "instructions": "New instructions"}])
+            return httpx.Response(200, json=[{**next(row for row in CATALOG if row["id"] == EXERCISE_ID), "instructions": "New instructions"}])
         equipment = request.url.params.get("equipment", "in.(none,dumbbells,gym)")
         return httpx.Response(200, json=[row for row in CATALOG if row["equipment"] in equipment])
 
@@ -122,3 +123,20 @@ def test_empty_catalog(api, monkeypatch):
     assert client.post("/api/workouts/recommend", headers=MEMBER, json=WORKOUT).json() == {
         "duration": 15, "exercises": [],
     }
+
+
+def test_experience_changes_equipment_appropriate_selection(api):
+    client, requests = api
+    body = {**WORKOUT, "equipment": "dumbbells", "experience": "beginner"}
+    beginner = client.post("/api/workouts/recommend", headers=MEMBER, json=body)
+    assert beginner.status_code == 200
+    assert requests[-1].url.params["difficulty"] == "eq.beginner"
+    assert EXERCISE_ID not in {row["id"] for row in beginner.json()["exercises"]}
+    experienced = client.post("/api/workouts/recommend", headers=MEMBER, json={**body, "experience": "intermediate"})
+    assert experienced.status_code == 200
+    assert experienced.json()["exercises"][0]["id"] == EXERCISE_ID
+
+    advanced = client.post("/api/workouts/recommend", headers=MEMBER, json={**body, "experience": "advanced"})
+    assert advanced.status_code == 200
+    assert advanced.json()["exercises"][0]["id"] == "advanced"
+    assert "advanced" not in {row["id"] for row in experienced.json()["exercises"]}
