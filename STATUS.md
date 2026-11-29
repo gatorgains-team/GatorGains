@@ -13,7 +13,7 @@ The existing sign-in, meal journal, dashboard, and public calorie summary API ar
 
 ## Shared Supabase status
 
-The shared project is active. Its migration history matches this branch, including the original two migrations applied during the first sprint. The hosted exercise catalog contains 16 exercises, and the hosted database passed its transactional role and private-data policy checks. Hosted signup restrictions and separate Member and Administrator sessions were verified for the first MVP in issues #28 and #33.
+The shared project is active. Its migration history matches this branch, including the original two migrations applied during the first sprint. The first MVP seeded 16 exercises. The follow-up added five exercises, five meal ideas, and two workout plans. The hosted database passed its transactional role and private-data policy checks. Hosted signup restrictions and separate Member and Administrator sessions were verified for the first MVP in issues #28 and #33.
 
 ## Local setup
 
@@ -64,3 +64,5 @@ The original [User Stories document](https://docs.google.com/document/d/1nAaKvEy
 | 11 | Administrators can create, edit, and remove exercises, meal ideas with nutrition details, and workout plans. Members retain read access to shared content. |
 
 The shared project has the follow-up migration applied. Run the migration before using these screens on another Supabase project. For a demo, save a profile, enable an estimated target in Nutrition, add and edit a meal, generate a workout as a beginner and then as an advanced user, log one workout and two weights on different dates, and confirm the entries appear in Progress. With an Administrator account, add a meal idea and a workout plan, then verify a Member can see them.
+
+The signed-in browser walkthrough on the shared database verified the calorie estimate, meal editing, experience-aware recommendations, completed workout date changes, separate dated weights after reload, and Administrator publishing. The temporary accounts and their private and shared test records were removed.
