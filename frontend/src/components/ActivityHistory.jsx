@@ -24,6 +24,7 @@ export function WorkoutHistory({ userId, routine, selectedDate }) {
 
   async function save(event) {
     event.preventDefault()
+    const date = new FormData(event.currentTarget).get('log_date')
     const title = draft.title.trim()
     if (!title || pending) return
     setPending(true)
@@ -31,7 +32,7 @@ export function WorkoutHistory({ userId, routine, selectedDate }) {
     setMessage('')
     try {
       const entry = await saveWorkout(userId, {
-        title, log_date: draft.log_date, duration: Number(draft.duration), notes: draft.notes.trim(),
+        title, log_date: date, duration: Number(draft.duration), notes: draft.notes.trim(),
       }, draft.id)
       setRows((current) => [entry, ...(current ?? []).filter(({ id }) => id !== entry.id)]
         .sort((a, b) => b.log_date.localeCompare(a.log_date)))
@@ -53,12 +54,12 @@ export function WorkoutHistory({ userId, routine, selectedDate }) {
         duration: routine.duration, notes: routine.notes,
       })}>Log this routine as completed</button>}
     </div>}
-    {draft && <form onSubmit={save}>
+    {draft && <form key={draft.id ?? 'new'} onSubmit={save}>
       <fieldset disabled={pending}>
         <label>Workout name<input required maxLength={100} value={draft.title}
           onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
-        <label>Date completed<input required type="date" max={localDateKey()} value={draft.log_date}
-          onChange={(event) => setDraft({ ...draft, log_date: event.target.value })} /></label>
+        <label>Date completed<input required name="log_date" type="date" max={localDateKey()}
+          defaultValue={draft.log_date} /></label>
         <label>Minutes<input required type="number" min="1" max="300" value={draft.duration}
           onChange={(event) => setDraft({ ...draft, duration: event.target.value })} /></label>
         <label>Notes<textarea maxLength={2000} value={draft.notes}
@@ -83,12 +84,12 @@ export function WorkoutHistory({ userId, routine, selectedDate }) {
 export function WeightHistory({ userId }) {
   const { rows, setRows, error, setError } = useHistory('weight_logs', userId)
   const [weight, setWeight] = useState('')
-  const [date, setDate] = useState(localDateKey)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
 
   async function save(event) {
     event.preventDefault()
+    const date = new FormData(event.currentTarget).get('log_date')
     setPending(true)
     setError('')
     setMessage('')
@@ -109,8 +110,8 @@ export function WeightHistory({ userId }) {
   return <section className="panel">
     <h2>Weight history</h2>
     <form onSubmit={save}>
-      <label>Date<input required type="date" value={date} max={localDateKey()} disabled={pending}
-        onChange={(event) => setDate(event.target.value)} /></label>
+      <label>Date<input required name="log_date" type="date" defaultValue={localDateKey()}
+        max={localDateKey()} disabled={pending} /></label>
       <label>Weight (kg)<input required type="number" min="1" max="700" step="0.1" disabled={pending}
         value={weight} onChange={(event) => setWeight(event.target.value)} /></label>
       <button disabled={pending || !rows}>{pending ? 'Saving…' : 'Save weight'}</button>
