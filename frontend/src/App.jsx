@@ -529,7 +529,7 @@ function Dashboard({ user, handleLogout }) {
         />
         <WorkoutHistory key={selectedDate} userId={user.id} selectedDate={selectedDate} />
         <WeightHistory userId={user.id} />
-        <CalorieHistory userId={user.id} selectedDate={selectedDate} />
+        <CalorieHistory userId={user.id} selectedDate={selectedDate} dailyTarget={dailyTarget} />
         </>
       )}
 
@@ -634,13 +634,30 @@ function Dashboard({ user, handleLogout }) {
 }
 
 function DateNavigation({ date, setDate, disabled, label }) {
-  return <nav className="journal-date-nav" aria-label={label}>
-    <button type="button" className="secondary-button" disabled={disabled}
-      onClick={() => setDate((value) => shiftDateKey(value, -1))}>Previous Day</button>
-    <strong aria-live="polite">{formatDateKey(date)}</strong>
-    <button type="button" className="secondary-button" disabled={disabled}
-      onClick={() => setDate((value) => shiftDateKey(value, 1))}>Next Day</button>
-    <button type="button" className="secondary-button" disabled={disabled}
-      onClick={() => setDate(localDateKey())}>Today</button>
+  return (<nav className="date-navigation" aria-label={label}>
+    <button type="button" className=" date-arrow" disabled={disabled} aria-label="Previous Day" onClick={() => setDate((value) => shiftDateKey(value, -1))}
+    >
+      ◀
+    </button>
+  
+    
+    <input type="date" className="date-calendar" value={date} disabled={disabled} aria-label="Select date" onChange={(event) => {
+      if (event.target.value){
+        setDate(event.target.value)
+      }
+    }}
+    />
+<button type="button" className=" date-arrow" disabled={disabled} aria-label="Next Day" onClick={() => setDate((value) => shiftDateKey(value, 1))}
+    >
+      ▶
+    </button>
+  
+
+    <button type="button" className="date-today" disabled={disabled} onClick={() => setDate(localDateKey())}
+    >
+      Today
+    </button>
+
   </nav>
+  )
 }

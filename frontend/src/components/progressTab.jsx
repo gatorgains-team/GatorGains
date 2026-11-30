@@ -12,24 +12,48 @@ export default function ProgressTab({ summary, selectedDate, loading = false, er
             {error && <p className="error" role="alert">{error}</p>}
             {!loading && !error && !summary && <p className="hint">No progress data available.</p>}
             {!loading && !error && summary && (
-                <>
-                    <div className="progress-grid">
-                        <div className="progress-card">
+
+                <div className="calorie-dashboard">
+                    <div className="calorie-ring"
+                        role="progressbar"
+                        aria-label="Daily calorie progress"
+                        aria-valuenow={Math.round(percentage)}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        style={{ background: `conic-gradient(#236d45 ${percentage}%, #e2eee4 ${percentage}%)` }}
+                    >
+
+                        <div className="calorie-ring-center">
+                            <span className="calorie-percentage">
+                                {Math.round(percentage)}%
+                            </span>
+
+                            <span className="calorie-ring-label">
+                                Daily target
+
+                            </span>
+                        </div>
+                    </div>
+                    <div className="calorie-stats">
+                        <div className="calorie-stat">
                             <h3>Calories Consumed</h3>
-                            <p>{calories} / {target} cal</p>
+                            <p className="calorie-number">
+                                {calories.toLocaleString()}
+                            </p>
+
+                            <span className="hint">of {target.toLocaleString()} cal</span>
                         </div>
-                        <div className="progress-card">
+                        <div className="calorie-stat">
                             <h3>Calories Remaining</h3>
-                            <p>{remaining} cal</p>
+                            <p className="calorie-number remaining">
+                                {remaining.toLocaleString()}
+                            </p>
+                            <span className="hint">calories</span>
                         </div>
                     </div>
-                    <div className="progress-bar" role="progressbar"
-                        aria-label="Daily calorie goal progress"
-                        aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100}>
-                        <div className="progress-fill" style={{ width: `${percentage}%` }} />
-                    </div>
-                    <p>{Math.round(percentage)}% of daily calorie target</p>
-                </>
+                </div>
+
+
             )}
         </section>
     )
