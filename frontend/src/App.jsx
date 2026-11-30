@@ -154,48 +154,35 @@ export default function App() {
       }
     }
 
+  function switchAuthMode(mode) {
+    setAuthMode(mode)
+    setErrors({})
+    setLoginMessage('')
+    setSignupMessage('')
+  }
+
   return (
     <main className="container">
       <p className="eyebrow">College fitness &amp; nutrition</p>
       <h1>GatorGains</h1>
       <p className="lede">Track your fitness, nutrition, and daily progress all in one place.</p>
+    {authLoading && <p role="status">Checking authentication…</p>}
     {!authLoading && !user && (
       <section className="panel" aria-labelledby="auth-title">
         <h2 id="auth-title">
-          {user ? 'My Account' : authMode === 'signup'? 'Student Signup' : 'Student Login'}
+          {authMode === 'signup' ? 'Student Signup' : 'Student Login'}
         </h2>
-        {authLoading ? (
-          <p>Checking authentication..</p>
-        ) : user ? (
-          <div>
-            <p>Welcome to GatorGains!</p>
-            <p>Logged in as: {user.email}</p>
-
-            <button type="button" onClick={handleLogout}>Logout</button>
-          </div>
-        ) : (
-          <>
             <div className="auth-toggle">
               <button type="button"
               className={authMode === 'signup' ? '' : 'secondary-button'}
-              onClick={() => {
-                setAuthMode('signup')
-                setErrors({})
-                setLoginMessage('')
-                setSignupMessage('')
-              }}
+              onClick={() => switchAuthMode('signup')}
               >
                 Signup
               </button>
 
               <button type="button"
               className={authMode === 'login' ? '' : 'secondary-button'}
-              onClick={() => {
-                setAuthMode('login')
-                setErrors({})
-                setLoginMessage('')
-                setSignupMessage('')
-              }}
+              onClick={() => switchAuthMode('login')}
               >
                 Login
               </button>
@@ -242,10 +229,8 @@ export default function App() {
             <p className="message" role="status">{loginMessage}</p>
           )}
           </form>
-        </>
-      )}
-    </section>
-  )}
+      </section>
+    )}
       {!authLoading && user && <Dashboard key={user.id} user={user} handleLogout={handleLogout} />}
       <p className="dev-status">Python API: <strong>{apiStatus}</strong> · Supabase: <strong>{supabase ? 'Configured' : 'Not configured'}</strong></p>
     </main>
@@ -280,7 +265,7 @@ function Dashboard({ user, handleLogout }) {
   const [mealError, setMealError] = useState('')
   const [mealPending, setMealPending] = useState(false)
   const currentContextRef = useRef('')
-  const currentContext = `${user?.id ?? ''}|${selectedDate}`
+  const currentContext = `${user.id}|${selectedDate}`
   currentContextRef.current = currentContext
 
   const [activeTab, setActiveTab] = useState('progress')
@@ -331,14 +316,6 @@ function Dashboard({ user, handleLogout }) {
   // Load only the selected date for the current account. Cancelling stale
   // results prevents a quick date/account switch showing someone else's data.
   useEffect(() => {
-    if (!user?.id) {
-      setMeals([])
-      setLoadedMealsFor(null)
-      setSummary(null)
-      setMealError('')
-      setMealLoading(false)
-      return
-    }
     let active = true
     const requestedContext = `${user.id}|${selectedDate}`
     setMealLoading(true)
@@ -346,9 +323,7 @@ function Dashboard({ user, handleLogout }) {
     setMeals([])
     setSummary(null)
     setMealError('')
-    setEditingMeal(null)
-    setMealName('')
-    setMealCalories('')
+    clearMealDraft()
 
     getMealsForDate(user.id, selectedDate)
       .then((savedMeals) => {
@@ -363,12 +338,12 @@ function Dashboard({ user, handleLogout }) {
         if (active) setMealLoading(false)
       })
     return () => { active = false }
-  }, [user?.id, selectedDate])
+  }, [user.id, selectedDate])
 
   // Recalculate when saved meals or the applied target changes. No meals are
   // ever erased if FastAPI is offline; the summary just displays an error.
   useEffect(() => {
-    if (!user?.id || loadedMealsFor !== `${user.id}|${selectedDate}`) {
+    if (loadedMealsFor !== `${user.id}|${selectedDate}`) {
       setSummary(null)
       setSummaryError('')
       setSummaryPending(false)
@@ -395,7 +370,7 @@ function Dashboard({ user, handleLogout }) {
       active = false
       controller.abort()
     }
-  }, [user?.id, selectedDate, loadedMealsFor, meals, dailyTarget])
+  }, [user.id, selectedDate, loadedMealsFor, meals, dailyTarget])
 
   async function fetchSummary(nextMeals, target, signal) {
     const response = await fetch('/api/calories/summary', {
