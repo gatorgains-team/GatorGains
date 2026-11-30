@@ -18,7 +18,7 @@ const levels = [
   ['experience_level', 'Experience level', ['Beginner', 'Intermediate', 'Advanced']],
 ]
 
-export default function Profile({ userId, onSaved }) {
+export default function Profile({ userId, onSaved, energyEstimate }) {
   const [values, setValues] = useState(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -98,5 +98,15 @@ export default function Profile({ userId, onSaved }) {
       </label>
       <button disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
     </form>}
+    <h3>Fitness estimates</h3>
+    <p className="hint">Estimates from your saved measurements. BMI does not distinguish muscle from fat, and calorie needs vary.</p>
+    {energyEstimate.pending && <p role="status">Calculating fitness estimates…</p>}
+    {energyEstimate.error && <p className="error" role="alert">Unable to load fitness estimates.</p>}
+    {!energyEstimate.pending && !energyEstimate.error && <>
+      <p>BMI: {energyEstimate.metrics?.bmi ?? 'Not available'}</p>
+      <p>Estimated BMR: {energyEstimate.metrics?.bmr != null ? `${energyEstimate.metrics.bmr} kcal/day` : 'Not available'}</p>
+      <p>Estimated maintenance calories: {energyEstimate.metrics?.maintenance_calories != null ? `${energyEstimate.metrics.maintenance_calories} kcal/day` : 'Not available'}</p>
+      <p className="hint">Save your measurements, choose a calorie estimate equation, and select an activity level to see all estimates. Set your fitness goal in Nutrition.</p>
+    </>}
   </section>
 }
