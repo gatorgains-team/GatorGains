@@ -257,7 +257,8 @@ function Dashboard({ user, handleLogout }) {
   const [mealName, setMealName] = useState('')
   const [mealCalories, setMealCalories] = useState('')
   const [editingMeal, setEditingMeal] = useState(null)
-  const [profile, setProfile] = useState(null)
+  const [profile, setProfile] = useState(undefined)
+  const [profileError, setProfileError] = useState('')
   const [routine, setRoutine] = useState(null)
   const [useEstimate, setUseEstimate] = useState(false)
   const [estimateInput, setEstimateInput] = useState(false)
@@ -295,7 +296,9 @@ function Dashboard({ user, handleLogout }) {
     let current = true
     loadAccountRecord('profiles', user.id).then((row) => {
       if (current) setProfile(row)
-    }).catch(() => {})
+    }).catch((error) => {
+      if (current) setProfileError(`Unable to load profile: ${error.message}`)
+    })
     return () => { current = false }
   }, [user.id])
 
@@ -544,10 +547,15 @@ function Dashboard({ user, handleLogout }) {
         </>
       )}
 
-      {activeTab === 'profile' && <Profile userId={user.id} energyEstimate={suggestedEstimate} onSaved={(values) => {
-        setProfile(values)
-        setRoutine(null)
-      }} />}
+      {activeTab === 'profile' && <>
+        {profileError && <p className="error" role="alert">{profileError}. Refresh the page to try again.</p>}
+        {!profileError && profile === undefined && <p role="status">Loading profile…</p>}
+        {!profileError && profile !== undefined && <Profile userId={user.id} profile={profile}
+          energyEstimate={suggestedEstimate} onSaved={(values) => {
+            setProfile(values)
+            setRoutine(null)
+          }} />}
+      </>}
       {activeTab === 'workout' && <>
         <Workout key={`${goal}|${savedExperience}`} goal={goal} experience={savedExperience}
           onRoutine={setRoutine} openNutrition={() => setActiveTab('nutrition')} />

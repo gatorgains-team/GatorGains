@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { loadAccountRecord, saveAccountRecord } from '../lib/account.js'
+import { useState } from 'react'
+import { saveAccountRecord } from '../lib/account.js'
 
 const sexOptions = {
   female: 'Female',
@@ -8,35 +8,22 @@ const sexOptions = {
   prefer_not_to_say: 'Prefer not to say',
 }
 
-const measurements = [
-  ['age', 'Age', 1, 120, 1],
-  ['height_cm', 'Height (cm)', 1, 300, 0.1],
-  ['weight_kg', 'Weight (kg)', 1, 700, 0.1],
-]
-const levels = [
-  ['activity_level', 'Activity level', ['Sedentary', 'Light', 'Moderate', 'High']],
-  ['experience_level', 'Experience level', ['Beginner', 'Intermediate', 'Advanced']],
-]
-
-export default function Profile({ userId, onSaved, energyEstimate }) {
-  const [values, setValues] = useState(null)
+export default function Profile({ userId, profile, onSaved, energyEstimate }) {
+  const [values, setValues] = useState(profile ?? {})
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    let current = true
-    loadAccountRecord('profiles', userId).then((row) => {
-      if (current) setValues(row ?? {})
-    }).catch((failure) => {
-      if (current) setError(failure.message)
-    })
-    return () => { current = false }
-  }, [userId])
-
   function change(event) {
     const { name, value } = event.target
-    setValues((previous) => ({ ...previous, [name]: value }))
+    setValues((previous) => {
+      const next = { ...previous, [name]: value }
+      if (name === 'sex') {
+        // Suggest an equation, but let the user override it or choose manual targets.
+        next.energy_equation = value === 'male' || value === 'female' ? value : ''
+      }
+      return next
+    })
   }
 
   async function save(event) {
@@ -44,13 +31,16 @@ export default function Profile({ userId, onSaved, energyEstimate }) {
     setSaving(true)
     setMessage('')
     setError('')
-    const fields = Object.fromEntries([
-      ['name', values.name?.trim() || null],
-      ['sex', values.sex || null],
-      ...measurements.map(([name]) => [name, Number(values[name])]),
-      ...levels.map(([name]) => [name, values[name]]),
-      ['energy_equation', values.energy_equation || null],
-    ])
+    const fields = {
+      name: values.name?.trim() || null,
+      sex: values.sex || null,
+      age: Number(values.age),
+      height_cm: Number(values.height_cm),
+      weight_kg: Number(values.weight_kg),
+      activity_level: values.activity_level,
+      experience_level: values.experience_level,
+      energy_equation: values.energy_equation || null,
+    }
     try {
       await saveAccountRecord('profiles', userId, fields)
       setMessage('Profile saved.')
@@ -66,8 +56,7 @@ export default function Profile({ userId, onSaved, energyEstimate }) {
     <h2>Profile</h2>
     {error && <p className="error" role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
-    {!values && !error && <p role="status">Loading profile…</p>}
-    {values && <form onSubmit={save}>
+    <form onSubmit={save}>
       <label>Name (optional)
         <input name="name" autoComplete="name" maxLength={100} value={values.name ?? ''} onChange={change} />
       </label>
@@ -77,27 +66,48 @@ export default function Profile({ userId, onSaved, energyEstimate }) {
           {Object.entries(sexOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
-      {measurements.map(([name, label, min, max, step]) => <label key={name}>
-        {label}
-        <input required name={name} type="number" min={min} max={max} step={step}
-          value={values[name] ?? ''} onChange={change} />
-      </label>)}
-      {levels.map(([name, label, options]) => <label key={name}>
-        {label}
-        <select required name={name} value={values[name] ?? ''} onChange={change}>
+      <label>Age
+        <input required name="age" type="number" min="1" max="120" step="1"
+          value={values.age ?? ''} onChange={change} />
+      </label>
+      <label>Height (cm)
+        <input required name="height_cm" type="number" min="1" max="300" step="0.1"
+          value={values.height_cm ?? ''} onChange={change} />
+      </label>
+      <label>Weight (kg)
+        <input required name="weight_kg" type="number" min="1" max="700" step="0.1"
+          value={values.weight_kg ?? ''} onChange={change} />
+      </label>
+      <label>Activity level
+        <select required name="activity_level" value={values.activity_level ?? ''} onChange={change}>
           <option value="">Select a level</option>
-          {options.map((option) => <option key={option}>{option}</option>)}
-        </select>
-      </label>)}
-      <label>Calorie estimate equation (optional)
-        <select name="energy_equation" value={values.energy_equation ?? ''} onChange={change}>
-          <option value="">Manual calorie target only</option>
-          <option value="female">Female equation</option>
-          <option value="male">Male equation</option>
+          <option>Sedentary</option>
+          <option>Light</option>
+          <option>Moderate</option>
+          <option>High</option>
         </select>
       </label>
+      <label>Experience level
+        <select required name="experience_level" value={values.experience_level ?? ''} onChange={change}>
+          <option value="">Select a level</option>
+          <option>Beginner</option>
+          <option>Intermediate</option>
+          <option>Advanced</option>
+        </select>
+      </label>
+      <details>
+        <summary>Calorie estimate equation: {sexOptions[values.energy_equation] ?? 'Manual target only'}</summary>
+        <p className="hint">A male or female sex selection suggests an equation. You can change it or use a manual calorie target.</p>
+        <label>Equation (optional)
+          <select name="energy_equation" value={values.energy_equation ?? ''} onChange={change}>
+            <option value="">Manual calorie target only</option>
+            <option value="female">Female equation</option>
+            <option value="male">Male equation</option>
+          </select>
+        </label>
+      </details>
       <button disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
-    </form>}
+    </form>
     <h3>Fitness estimates</h3>
     <p className="hint">Estimates from your saved measurements. BMI does not distinguish muscle from fat, and calorie needs vary.</p>
     {energyEstimate.pending && <p role="status">Calculating fitness estimates…</p>}
@@ -106,7 +116,8 @@ export default function Profile({ userId, onSaved, energyEstimate }) {
       <p>BMI: {energyEstimate.metrics?.bmi ?? 'Not available'}</p>
       <p>Estimated BMR: {energyEstimate.metrics?.bmr != null ? `${energyEstimate.metrics.bmr} kcal/day` : 'Not available'}</p>
       <p>Estimated maintenance calories: {energyEstimate.metrics?.maintenance_calories != null ? `${energyEstimate.metrics.maintenance_calories} kcal/day` : 'Not available'}</p>
-      <p className="hint">Save your measurements, choose a calorie estimate equation, and select an activity level to see all estimates. Set your fitness goal in Nutrition.</p>
+      <p className="hint">BMI estimates support heights of 100–250 cm and weights of 35–300 kg. BMR and calorie estimates also require age 19–78 and an equation. Maintenance calories require an activity level. Set your fitness goal in Nutrition.</p>
+      <p className="hint">You can still save your profile and set a manual calorie target if estimates are unavailable.</p>
     </>}
   </section>
 }
