@@ -126,7 +126,7 @@ function ContentEditor({ group }) {
     setError('')
     setPending(true)
     try {
-      const values = Object.fromEntries(group.fields.map(([name, , config]) => [
+      const values = removing ? undefined : Object.fromEntries(group.fields.map(([name, , config]) => [
         name, config.optional && !draft[name] ? null
           : config.numeric || config.min !== undefined ? Number(draft[name]) : draft[name].trim(),
       ]))
