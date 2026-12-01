@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 // Only send the measurements and choices needed for the calculation.
 function estimatePayload(profile, goal) {
   if (!profile) return null
-  const { age, height_cm, weight_kg, activity_level, energy_equation } = profile
+  const { age, height_cm, weight_kg, activity_level, sex } = profile
+  const energy_equation = sex === 'male' || sex === 'female' ? sex : null
   return { age, height_cm, weight_kg, activity_level, energy_equation, goal: goal || null }
 }
 

@@ -57,14 +57,14 @@ The original [User Stories document](https://docs.google.com/document/d/1nAaKvEy
 
 | Stories | Application behavior |
 | --- | --- |
-| 1–3, 12 | Student signup, sessions, profile editing with optional name and sex, Member and Administrator roles, and private per-account data. |
-| 4 | Profile displays BMI, estimated BMR, and maintenance calories from FastAPI. Nutrition can estimate a target from a saved adult profile and goal, or accept a manual target. The estimate uses the [Mifflin–St Jeor resting energy equation](https://pubmed.ncbi.nlm.nih.gov/2305711/) with approximate activity and goal adjustments. Automatic mode recalculates when the saved profile or goal changes. |
+| 1–3, 12 | Student signup, sessions, profile editing with required name and sex selection, Member and Administrator roles, and private per-account data. |
+| 4 | Profile displays BMI, estimated BMR, and maintenance calories from FastAPI. Profile lets users choose a calculated or manual daily calorie target and save a fitness goal. The estimate uses the [Mifflin–St Jeor resting energy equation](https://pubmed.ncbi.nlm.nih.gov/2305711/) with approximate activity and goal adjustments. Automatic mode recalculates when the saved profile or goal changes. |
 | 5 | Add, edit, and remove meals by date. The daily calorie summary updates when a meal is saved. |
 | 6–7 | Workout recommendations use goal, saved experience, time, and equipment. Members can log a generated routine, a shared plan, or a manual workout, then edit and view their dated history. |
 | 8 | Meal Ideas shows estimated cost and nutrition per serving, with filters for price and cooking setup. Members can carry an idea into the meal journal. |
 | 9–10 | Progress shows daily calories, completed workouts for the selected date, dated weight entries and change over time, and a seven-day calorie history. |
 | 11 | Administrators can create, edit, and remove exercises, meal ideas with nutrition details, and workout plans. Members retain read access to shared content. |
 
-The shared project has the follow-up migration applied. Run the migration before using these screens on another Supabase project. For a demo, save a profile, enable an estimated target in Nutrition, add and edit a meal, generate a workout as a beginner and then as an advanced user, log one workout and two weights on different dates, and confirm the entries appear in Progress. With an Administrator account, add a meal idea and a workout plan, then verify a Member can see them.
+The shared project has the follow-up migration applied. Run the migration before using these screens on another Supabase project. For a demo, save a profile, enable a calculated target in Profile, add and edit a meal, generate a workout as a beginner and then as an advanced user, log one workout and two weights on different dates, and confirm the entries appear in Progress. With an Administrator account, add a meal idea and a workout plan, then verify a Member can see them.
 
 The signed-in browser walkthrough on the shared database verified the calorie estimate, meal editing, experience-aware recommendations, completed workout date changes, separate dated weights after reload, and Administrator publishing. The temporary accounts and their private and shared test records were removed.

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { authenticatedApi, goals } from '../lib/account.js'
 
-export default function Workout({ goal, experience, openNutrition, onRoutine }) {
+export default function Workout({ goal, experience, openProfile, onRoutine }) {
   const [duration, setDuration] = useState('15')
   const [equipment, setEquipment] = useState('none')
   const [result, setResult] = useState(null)
@@ -51,7 +51,7 @@ export default function Workout({ goal, experience, openNutrition, onRoutine }) 
         </select>
       </label>
       <button disabled={pending}>{pending ? 'Finding exercises…' : 'Get workout'}</button>
-    </form> : <button type="button" onClick={openNutrition}>Set a fitness goal in Nutrition</button>}
+    </form> : <button type="button" onClick={openProfile}>Set a fitness goal in Profile</button>}
     {error && <p className="error" role="alert">{error}</p>}
     {routine?.exercises.length === 0 && <p role="status">No exercises match these preferences.</p>}
     {routine?.exercises.length > 0 && <>

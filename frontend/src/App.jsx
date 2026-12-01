@@ -4,7 +4,7 @@ import { validateSignup } from './lib/validation.js'
 import { localDateKey, shiftDateKey, formatDateKey } from './lib/dateUtils.js'
 import { getMealsForDate, saveMeal, updateMeal, deleteMeal } from './lib/mealLogs.js'
 import ProgressTab from './components/progressTab.jsx'
-import { authenticatedApi, goals, loadAccountRecord, saveAccountRecord } from './lib/account.js'
+import { authenticatedApi, goals, loadAccountRecord } from './lib/account.js'
 import Profile from './components/Profile.jsx'
 import Workout from './components/Workout.jsx'
 import { CalorieHistory, WeightHistory, WorkoutHistory } from './components/ActivityHistory.jsx'
@@ -154,9 +154,16 @@ export default function App() {
 
   return (
     <main className="container">
-      <p className="eyebrow">College fitness &amp; nutrition</p>
-      <h1>GatorGains</h1>
-      <p className="lede">Track your fitness, nutrition, and daily progress all in one place.</p>
+      {!authLoading && user ? (
+        <header className="signed-in-header">
+          <h1>GatorGains</h1>
+          <button type="button" onClick={handleLogout}>Logout</button>
+        </header>
+      ) : <>
+        <p className="eyebrow">College fitness &amp; nutrition</p>
+        <h1>GatorGains</h1>
+        {!authLoading && <p className="lede">Track your fitness, nutrition, and daily progress all in one place.</p>}
+      </>}
       {authLoading && <p role="status">Checking authentication…</p>}
       {!authLoading && !user && (
         <section className="panel" aria-labelledby="auth-title">
@@ -214,13 +221,13 @@ export default function App() {
           </form>
         </section>
       )}
-      {!authLoading && user && <Dashboard key={user.id} user={user} handleLogout={handleLogout} />}
+      {!authLoading && user && <Dashboard key={user.id} user={user} />}
       <p className="dev-status">Python API: <strong>{apiStatus}</strong> · Supabase: <strong>{supabase ? 'Configured' : 'Not configured'}</strong></p>
     </main>
   )
 }
 
-function Dashboard({ user, handleLogout }) {
+function Dashboard({ user }) {
   const [selectedDate, setSelectedDate] = useState(localDateKey)
   const [mealName, setMealName] = useState('')
   const [mealCalories, setMealCalories] = useState('')
@@ -229,15 +236,10 @@ function Dashboard({ user, handleLogout }) {
   const [profileError, setProfileError] = useState('')
   const [routine, setRoutine] = useState(null)
   const [useEstimate, setUseEstimate] = useState(false)
-  const [estimateInput, setEstimateInput] = useState(false)
-  const [targetInput, setTargetInput] = useState('2000')
   const [manualTarget, setManualTarget] = useState(2000)
   const [goal, setGoal] = useState('')
-  const [goalInput, setGoalInput] = useState('')
   const [goalReady, setGoalReady] = useState(false)
-  const [goalSaving, setGoalSaving] = useState(false)
   const [goalError, setGoalError] = useState('')
-  const [goalMessage, setGoalMessage] = useState('')
   const [role, setRole] = useState(null)
   const [meals, setMeals] = useState([])
   const [loadedMealsFor, setLoadedMealsFor] = useState(null)
@@ -252,10 +254,7 @@ function Dashboard({ user, handleLogout }) {
   currentContextRef.current = currentContext
 
   const [activeTab, setActiveTab] = useState('progress')
-  const suggestedEstimate = useCalorieEstimate(profile, goalInput)
-  const separateActiveEstimate = useCalorieEstimate(profile, goal, useEstimate && goal !== goalInput)
-  const activeEstimate = goal === goalInput ? suggestedEstimate : separateActiveEstimate
-  const suggestedTarget = suggestedEstimate.target
+  const activeEstimate = useCalorieEstimate(profile, goal, useEstimate)
   const dailyTarget = (useEstimate && activeEstimate.target) || manualTarget
   const experience = profile?.experience_level?.toLowerCase()
   const savedExperience = ['beginner', 'intermediate', 'advanced'].includes(experience) ? experience : null
@@ -277,11 +276,8 @@ function Dashboard({ user, handleLogout }) {
       const savedGoal = Object.hasOwn(goals, row?.goal) ? row.goal : ''
       const target = row?.daily_calorie_target > 0 ? row.daily_calorie_target : 2000
       setGoal(savedGoal)
-      setGoalInput(savedGoal)
       setManualTarget(target)
       setUseEstimate(row?.use_estimated_target === true)
-      setEstimateInput(row?.use_estimated_target === true)
-      setTargetInput(String(target))
       setGoalReady(true)
     }).catch((error) => {
       if (current) setGoalError(`Unable to load fitness goals: ${error.message}`)
@@ -366,43 +362,6 @@ function Dashboard({ user, handleLogout }) {
     return response.json()
   }
 
-  async function updateTarget(event) {
-    event.preventDefault()
-    if (!goalReady || goalSaving) return
-    const value = estimateInput ? suggestedTarget : Number(targetInput)
-    setGoalMessage('')
-    if (estimateInput && suggestedEstimate.pending) return
-    if (estimateInput && suggestedEstimate.error) {
-      setGoalError('Unable to calculate a calorie estimate. Try again or enter a manual target.')
-      return
-    }
-    if (estimateInput && suggestedTarget === null) {
-      setGoalError('Complete the calorie estimate fields in Profile or enter a manual target.')
-      return
-    }
-    if (!Object.hasOwn(goals, goalInput) || !Number.isInteger(value) || value < 1 || value > 2147483647) {
-      setGoalError('Choose a fitness goal and enter a valid whole-number daily calorie target.')
-      return
-    }
-    setGoalError('')
-    setGoalSaving(true)
-    try {
-      await saveAccountRecord('fitness_goals', user.id, {
-        goal: goalInput, daily_calorie_target: value, use_estimated_target: estimateInput,
-      })
-      setGoal(goalInput)
-      setManualTarget(value)
-      setTargetInput(String(value))
-      setUseEstimate(estimateInput)
-      setRoutine(null)
-      setGoalMessage('Fitness goal and calorie target saved.')
-    } catch (error) {
-      setGoalError(error.message)
-    } finally {
-      setGoalSaving(false)
-    }
-  }
-
   async function submitMeal(event) {
     event.preventDefault()
     if (mealPending || mealLoading || loadedMealsFor !== currentContext) return
@@ -467,14 +426,12 @@ function Dashboard({ user, handleLogout }) {
 
   return (
     <>
-      <div className="dashboard-header">
-        <p>Welcome to GatorGains, {user.email}!</p>
-        <button type="button" onClick={handleLogout}>Logout</button>
-      </div>
+      <p className="dashboard-welcome">Welcome to GatorGains{profile?.name?.trim() ? `, ${profile.name.trim()}` : ''}!</p>
       <nav className="main-nav" aria-label="Dashboard">
         {[
           ['progress', 'Progress'], ['nutrition', 'Nutrition'],
-          ['profile', 'Profile'], ['workout', 'Workout'], ['mealIdeas', 'Meal ideas'],
+          ['mealIdeas', 'Meal ideas'], ['workout', 'Workout'],
+          ['profile', 'Profile'],
           ...(role === 'admin' ? [['admin', 'Manage content']] : []),
         ].map(([tab, label]) => <button key={tab} type="button"
           className={activeTab === tab ? 'nav-button active' : 'nav-button'}
@@ -502,16 +459,24 @@ function Dashboard({ user, handleLogout }) {
 
       {activeTab === 'profile' && <>
         {profileError && <p className="error" role="alert">{profileError}. Refresh the page to try again.</p>}
-        {!profileError && profile === undefined && <p role="status">Loading profile…</p>}
-        {!profileError && profile !== undefined && <Profile userId={user.id} profile={profile}
-          energyEstimate={suggestedEstimate} onSaved={(values) => {
-            setProfile(values)
-            setRoutine(null)
-          }} />}
+        {goalError && <p className="error" role="alert">{goalError}. Refresh the page to try again.</p>}
+        {!profileError && !goalError && (profile === undefined || !goalReady) && <p role="status">Loading profile and goals…</p>}
+        {!profileError && !goalError && profile !== undefined && goalReady && (
+          <Profile userId={user.id} profile={profile} goal={goal} manualTarget={manualTarget}
+            useEstimate={useEstimate} onSaved={(values) => {
+              setProfile(values)
+              setRoutine(null)
+            }} onGoalSaved={(settings) => {
+              setGoal(settings.goal)
+              setManualTarget(settings.daily_calorie_target)
+              setUseEstimate(settings.use_estimated_target)
+              setRoutine(null)
+            }} />
+        )}
       </>}
       {activeTab === 'workout' && <>
         <Workout key={`${goal}|${savedExperience}`} goal={goal} experience={savedExperience}
-          onRoutine={setRoutine} openNutrition={() => setActiveTab('nutrition')} />
+          onRoutine={setRoutine} openProfile={() => setActiveTab('profile')} />
         <WorkoutHistory userId={user.id} routine={routine} />
         <WorkoutPlans onChoose={(plan) => {
           setRoutine({ duration: plan.duration, title: plan.title, notes: plan.instructions })
@@ -539,38 +504,9 @@ function Dashboard({ user, handleLogout }) {
             onClick={clearMealDraft}>Cancel edit</button>}
         </form>
 
-        <h3>Fitness goal and calorie target</h3>
-        {goalError && <p className="error" role="alert">{goalError}</p>}
-        {goalMessage && <p role="status">{goalMessage}</p>}
-        {!goalReady && !goalError && <p role="status">Loading saved fitness goal…</p>}
-        {goalReady && <form onSubmit={updateTarget}>
-          <label htmlFor="fitness-goal">Fitness goal</label>
-          <select id="fitness-goal" required value={goalInput} disabled={goalSaving}
-            onChange={(event) => setGoalInput(event.target.value)}>
-            <option value="">Choose a goal</option>
-            {Object.entries(goals).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          {suggestedEstimate.pending
-            ? <p role="status">Calculating calorie estimate…</p>
-            : suggestedEstimate.error
-              ? <p className="error" role="alert">Unable to calculate estimate: {suggestedEstimate.error}. You can still enter a manual target.</p>
-              : suggestedTarget !== null
-                ? <p className="hint">Estimated daily target from your profile and goal: {suggestedTarget} cal.</p>
-                : <p className="hint">For an estimate, choose a goal and fill out the calorie equation fields in Profile.</p>}
-          <label className="inline-check">
-            <input type="checkbox" checked={estimateInput} disabled={goalSaving}
-              onChange={(event) => setEstimateInput(event.target.checked)} />
-            Use the estimate and update it when my profile or goal changes
-          </label>
-          {!estimateInput && <>
-            <label htmlFor="daily-target">Daily calorie target</label>
-            <input id="daily-target" required type="number" min="1" max="2147483647" step="1"
-              value={targetInput} disabled={goalSaving} onChange={(event) => setTargetInput(event.target.value)} />
-          </>}
-          <button disabled={goalSaving || (estimateInput && (suggestedEstimate.pending || suggestedTarget === null))}>
-            {goalSaving ? 'Saving…' : 'Save fitness goal'}
-          </button>
-        </form>}
+        <p className="hint">Daily calorie target: {dailyTarget} cal.{' '}
+          <button type="button" className="secondary-button" onClick={() => setActiveTab('profile')}>Edit target in Profile</button>
+        </p>
 
         {mealLoading && <p role="status">Loading saved meals…</p>}
         {!mealLoading && loadedMealsFor === currentContext && meals.length === 0 && (
