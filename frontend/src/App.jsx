@@ -12,7 +12,6 @@ import { ManageContent, MealIdeas, WorkoutPlans } from './components/SharedConte
 import { useCalorieEstimate } from './lib/energy.js'
 import './styles/journal.css'
 
-
 export default function App() {
   const [apiStatus, setApiStatus] = useState('Checking…')
 
@@ -23,14 +22,12 @@ export default function App() {
   const [signupMessage, setSignupMessage] = useState('')
   const [signupPending, setSignupPending] = useState(false)
 
-  //these track if the student is signing up or logging back in, who is already signed in and if an authentication request is beign processed
+  // Authentication state
   const [authMode, setAuthMode] = useState('signup') // 'signup' or 'login'
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [loginMessage, setLoginMessage] = useState('')
   const [loginPending, setLoginPending] = useState(false)
-
-
 
   useEffect(() => {
     const controller = new AbortController()
@@ -56,14 +53,14 @@ export default function App() {
 
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return
-    
-    if (error){
-      setLoginMessage(error.message)
-    } else {
-      setUser(data.session?.user ?? null)
-    }
 
-    setAuthLoading(false)
+      if (error) {
+        setLoginMessage(error.message)
+      } else {
+        setUser(data.session?.user ?? null)
+      }
+
+      setAuthLoading(false)
     })
 
     const { data: { subscription } } =
@@ -80,7 +77,6 @@ export default function App() {
     }
   }, [])
 
-//this validated student registration and makes an account with Supabase
   async function handleSignup(event) {
     event.preventDefault()
     if (signupPending) return
@@ -107,9 +103,6 @@ export default function App() {
     }
   }
 
-
-
-  //LOGIN 
   async function handleLogin(event) {
     event.preventDefault()
     if (loginPending) return
@@ -123,36 +116,34 @@ export default function App() {
 
     setLoginPending(true)
 
-    try{
-      const {error } = await logIn(email.trim(), password)
+    try {
+      const { error } = await logIn(email.trim(), password)
       if (error) throw error
 
       setLoginMessage('Login successful!')
       setPassword('')
-    }catch (error) {
+    } catch (error) {
       setLoginMessage(`Login failed: ${error.message}`)
-    }finally {
+    } finally {
       setLoginPending(false)
-      }
     }
+  }
 
+  async function handleLogout() {
+    setLoginMessage('')
 
-    //this signs out the current user and clears the login form of the app
-    async function handleLogout() {
-      setLoginMessage('')
+    try {
+      const { error } = await logOut()
+      if (error) throw error
 
-      try {
-        const { error } = await logOut()
-        if (error) throw error
-
-        setUser(null)
-        setEmail('')
-        setPassword('')
-        setAuthMode('login')
-      } catch (error) {
-        setLoginMessage(`Logout failed: ${error.message}`)
-      }
+      setUser(null)
+      setEmail('')
+      setPassword('')
+      setAuthMode('login')
+    } catch (error) {
+      setLoginMessage(`Logout failed: ${error.message}`)
     }
+  }
 
   function switchAuthMode(mode) {
     setAuthMode(mode)
@@ -166,71 +157,63 @@ export default function App() {
       <p className="eyebrow">College fitness &amp; nutrition</p>
       <h1>GatorGains</h1>
       <p className="lede">Track your fitness, nutrition, and daily progress all in one place.</p>
-    {authLoading && <p role="status">Checking authentication…</p>}
-    {!authLoading && !user && (
-      <section className="panel" aria-labelledby="auth-title">
-        <h2 id="auth-title">
-          {authMode === 'signup' ? 'Student Signup' : 'Student Login'}
-        </h2>
-            <div className="auth-toggle">
-              <button type="button"
+      {authLoading && <p role="status">Checking authentication…</p>}
+      {!authLoading && !user && (
+        <section className="panel" aria-labelledby="auth-title">
+          <h2 id="auth-title">
+            {authMode === 'signup' ? 'Student Signup' : 'Student Login'}
+          </h2>
+          <div className="auth-toggle">
+            <button type="button"
               className={authMode === 'signup' ? '' : 'secondary-button'}
-              onClick={() => switchAuthMode('signup')}
-              >
-                Signup
-              </button>
-
-              <button type="button"
+              onClick={() => switchAuthMode('signup')}>
+              Signup
+            </button>
+            <button type="button"
               className={authMode === 'login' ? '' : 'secondary-button'}
-              onClick={() => switchAuthMode('login')}
-              >
-                Login
-              </button>
-            </div>
-            <form 
-            onSubmit={authMode === 'signup' ? handleSignup : handleLogin}
-            noValidate
-            > 
+              onClick={() => switchAuthMode('login')}>
+              Login
+            </button>
+          </div>
+          <form onSubmit={authMode === 'signup' ? handleSignup : handleLogin} noValidate>
             {authMode === 'signup' && <p className="hint">Use your @ufl.edu email address and confirm it using the verification email.</p>}
             <label htmlFor="email">{authMode === 'signup' ? 'UF email' : 'Email'}</label>
             <input id="email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="student@ufl.edu"
-            aria-invalid={authMode === 'signup' && Boolean(errors.email)}
-          />
-          {authMode === 'signup' && errors.email && (
-            <p className="error" role="alert">{errors.email}</p>
-          )}
-          <label htmlFor="password">Password</label>
-          <input id="password"
-          type="password"
-          autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          placeholder="Enter password"
-          aria-invalid={authMode === 'signup' && Boolean(errors.password)}
-          />
-          {authMode === 'signup' && errors.password && (
-            <p className="error" role="alert">{errors.password}</p>
-          )}
-          <button type="submit"
-          disabled={signupPending || loginPending}
-          > 
-          {authMode ==='signup' ? signupPending ? 'Creating Account...' : 'Create Account'
-          : loginPending ? 'Logging In...' : 'Log In'}
-          </button>
-          {authMode === 'signup' && signupMessage && (
-            <p className="message" role="status">{signupMessage}</p>
-          )}
-          {authMode === 'login' && loginMessage && (
-            <p className="message" role="status">{loginMessage}</p>
-          )}
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="student@ufl.edu"
+              aria-invalid={authMode === 'signup' && Boolean(errors.email)}
+            />
+            {authMode === 'signup' && errors.email && (
+              <p className="error" role="alert">{errors.email}</p>
+            )}
+            <label htmlFor="password">Password</label>
+            <input id="password"
+              type="password"
+              autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Enter password"
+              aria-invalid={authMode === 'signup' && Boolean(errors.password)}
+            />
+            {authMode === 'signup' && errors.password && (
+              <p className="error" role="alert">{errors.password}</p>
+            )}
+            <button type="submit" disabled={signupPending || loginPending}>
+              {authMode === 'signup' ? signupPending ? 'Creating Account...' : 'Create Account'
+                : loginPending ? 'Logging In...' : 'Log In'}
+            </button>
+            {authMode === 'signup' && signupMessage && (
+              <p className="message" role="status">{signupMessage}</p>
+            )}
+            {authMode === 'login' && loginMessage && (
+              <p className="message" role="status">{loginMessage}</p>
+            )}
           </form>
-      </section>
-    )}
+        </section>
+      )}
       {!authLoading && user && <Dashboard key={user.id} user={user} handleLogout={handleLogout} />}
       <p className="dev-status">Python API: <strong>{apiStatus}</strong> · Supabase: <strong>{supabase ? 'Configured' : 'Not configured'}</strong></p>
     </main>
@@ -483,14 +466,11 @@ function Dashboard({ user, handleLogout }) {
   }
 
   return (
-  <>
-  {/* Wlecome message and Logout button */}
-  <div className="dashboard-header">
-    <p>Welcome to GatorGains, {user.email}!</p>
-
-    <button type="button" onClick={handleLogout}>Logout</button>
-  </div>
-      {/* Main navigation for GatorGains */}
+    <>
+      <div className="dashboard-header">
+        <p>Welcome to GatorGains, {user.email}!</p>
+        <button type="button" onClick={handleLogout}>Logout</button>
+      </div>
       <nav className="main-nav" aria-label="Dashboard">
         {[
           ['progress', 'Progress'], ['nutrition', 'Nutrition'],
@@ -500,9 +480,7 @@ function Dashboard({ user, handleLogout }) {
           className={activeTab === tab ? 'nav-button active' : 'nav-button'}
           aria-current={activeTab === tab ? 'page' : undefined}
           onClick={() => setActiveTab(tab)}>{label}</button>)}
-          </nav>
-
-
+      </nav>
 
       {useEstimate && activeEstimate.pending && <p role="status">Updating estimated calorie target… Using your saved target for now.</p>}
       {useEstimate && activeEstimate.error && <p className="error" role="alert">Calorie estimate unavailable. Using your saved target.</p>}

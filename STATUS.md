@@ -9,18 +9,18 @@
 | #29 | Mocked Supabase tests cover meal retrieval, persistence, deletion, owner filtering, validation, and errors. |
 | #28 | The Before User Created hook restricts signup to exact @ufl.edu addresses. A disposable Supabase stack is configured for direct Auth tests in CI. Hosted Auth activation and email confirmation are deployment steps. |
 
-The existing sign-in, meal journal, dashboard, and public calorie summary API are available. The calorie summary computes totals from the request payload. Profiles, goals, and meals remain private to their owners, including when the caller is an Administrator.
+The existing sign-in, meal journal, dashboard, and public calorie summary API are available. The calorie summary computes totals from the request payload. FastAPI also calculates BMI, estimated BMR, maintenance calories, and a goal-based daily calorie target from saved profile inputs. Profiles, goals, and meals remain private to their owners, including when the caller is an Administrator.
 
 ## Shared Supabase status
 
-The shared project is active. Apply any pending migrations before testing this branch, including the migration removing manual enrollment approval. The first MVP seeded 16 exercises. The follow-up added five exercises, five meal ideas, and two workout plans. The hosted database passed its transactional role and private-data policy checks. Hosted signup restrictions and separate Member and Administrator sessions were verified for the first MVP in issues #28 and #33.
+The shared project is active. The manual enrollment approval removal migration (20261130235900) was applied through the hosted SQL Editor. Reconcile its migration-history entry before using the CLI to push migrations; do not execute the removal migration again on that database. On another development project, apply any genuinely pending migrations. The first MVP seeded 16 exercises. The follow-up added five exercises, five meal ideas, and two workout plans. The hosted database passed its transactional role and private-data policy checks. Hosted signup restrictions and separate Member and Administrator sessions were verified for the first MVP in issues #28 and #33.
 
 ## Local setup
 
 1. Apply the Supabase migrations to a development project. An existing GatorGains database should only receive migrations it has yet to apply.
 2. Copy `frontend/.env.example` to `frontend/.env.local` and `backend/.env.example` to `backend/.env`. Set the same project URL and publishable key in each. RLS runs under the signed-in user's token.
 3. In `backend/`, run `python -m pip install -r requirements-dev.txt` and `python -m uvicorn app.main:app --reload --port 8000 --env-file .env`.
-4. In `frontend/`, run `npm ci` and `npm run dev -- --host 0.0.0.0`. Open port 5173. The Vite proxy routes API calls to port 8000. A deployed frontend should route `/api` to FastAPI on the same origin.
+4. In `frontend/`, run `npm ci` and `npm run dev -- --host 0.0.0.0`. Open port 3000. The Vite proxy routes API calls to port 8000. A deployed frontend should route `/api` to FastAPI on the same origin.
 
 ## Administrator setup
 
@@ -58,7 +58,7 @@ The original [User Stories document](https://docs.google.com/document/d/1nAaKvEy
 | Stories | Application behavior |
 | --- | --- |
 | 1–3, 12 | Student signup, sessions, profile editing with optional name and sex, Member and Administrator roles, and private per-account data. |
-| 4 | Nutrition can estimate a target from a saved adult profile and goal, or accept a manual target. The estimate uses the [Mifflin–St Jeor resting energy equation](https://pubmed.ncbi.nlm.nih.gov/2305711/) with approximate activity and goal adjustments. Automatic mode recalculates when the saved profile or goal changes. |
+| 4 | Profile displays BMI, estimated BMR, and maintenance calories from FastAPI. Nutrition can estimate a target from a saved adult profile and goal, or accept a manual target. The estimate uses the [Mifflin–St Jeor resting energy equation](https://pubmed.ncbi.nlm.nih.gov/2305711/) with approximate activity and goal adjustments. Automatic mode recalculates when the saved profile or goal changes. |
 | 5 | Add, edit, and remove meals by date. The daily calorie summary updates when a meal is saved. |
 | 6–7 | Workout recommendations use goal, saved experience, time, and equipment. Members can log a generated routine, a shared plan, or a manual workout, then edit and view their dated history. |
 | 8 | Meal Ideas shows estimated cost and nutrition per serving, with filters for price and cooking setup. Members can carry an idea into the meal journal. |

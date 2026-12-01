@@ -25,7 +25,7 @@ def health():
 
 @app.post("/api/calories/summary")
 def calorie_summary(details: CalorieSummaryInput):
-    """Calculate a demo daily total. Nothing is saved to a database yet."""
+    """Calculate daily calorie totals from the supplied meals without storing them."""
     total = sum(meal.calories for meal in details.meals)
     return {
         "total_calories": total,
@@ -36,5 +36,5 @@ def calorie_summary(details: CalorieSummaryInput):
 
 @app.post("/api/calories/estimate", response_model=CalorieEstimateResponse)
 def calorie_estimate(details: CalorieEstimateInput):
-    """Estimate a daily calorie target without reading or writing account data."""
+    """Calculate BMI, estimated BMR, maintenance calories, and a goal-based target."""
     return calculate_energy(details)
