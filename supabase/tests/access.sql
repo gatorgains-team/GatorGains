@@ -169,4 +169,40 @@ begin
 end;
 $$;
 
+-- Weight synchronization: exercise the same owner-scoped writes as the UI.
+insert into auth.users (id, email)
+values ('00000000-0000-4000-8000-000000000003', 'weight-fixture@ufl.edu');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000003', true);
+do $$
+declare
+    today date := (current_timestamp at time zone 'America/New_York')::date;
+begin
+    insert into public.profiles (user_id, age, weight_kg) values (auth.uid(), 22, 63);
+    if (select weight_kg from public.weight_logs where user_id = auth.uid() and log_date = today) is distinct from 63::numeric then
+        raise exception 'Initial profile weight was not recorded';
+    end if;
+    insert into public.weight_logs (user_id, log_date, weight_kg) values (auth.uid(), today - 1, 60);
+    if (select weight_kg from public.profiles where user_id = auth.uid()) is distinct from 63::numeric then
+        raise exception 'Historical weight overwrote current profile';
+    end if;
+    insert into public.weight_logs (user_id, log_date, weight_kg) values (auth.uid(), today, 64)
+        on conflict (user_id, log_date) do update set weight_kg = excluded.weight_kg;
+    if (select weight_kg from public.profiles where user_id = auth.uid()) is distinct from 64::numeric then
+        raise exception 'Latest weight did not update profile';
+    end if;
+    update public.profiles set weight_kg = 65 where user_id = auth.uid();
+    if (select weight_kg from public.weight_logs where user_id = auth.uid() and log_date = today) is distinct from 65::numeric
+        or (select weight_kg from public.weight_logs where user_id = auth.uid() and log_date = today - 1) is distinct from 60::numeric
+        or (select count(*) from public.weight_logs where user_id = auth.uid()) <> 2 then
+        raise exception 'Profile edit did not preserve dated weight history';
+    end if;
+    update public.profiles set weight_kg = 65, age = 23 where user_id = auth.uid();
+    if (select count(*) from public.weight_logs where user_id = auth.uid()) <> 2 then
+        raise exception 'Unchanged profile weight created an extra entry';
+    end if;
+end;
+$$;
+reset role;
+
 rollback;

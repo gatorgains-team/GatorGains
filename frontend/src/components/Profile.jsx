@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { goals, saveAccountRecord } from '../lib/account.js'
+import { isProfileComplete, isGoalComplete } from '../lib/validation.js'
 import { useCalorieEstimate } from '../lib/energy.js'
 
 const sexOptions = {
@@ -9,7 +10,7 @@ const sexOptions = {
   prefer_not_to_say: 'Prefer not to say',
 }
 
-export default function Profile({ userId, profile, goal, manualTarget, useEstimate, onSaved, onGoalSaved }) {
+export default function Profile({ userId, profile, goal, manualTarget, useEstimate, onSaved, onGoalSaved, onboarding = false }) {
   const [values, setValues] = useState(profile ?? {})
   const [goalInput, setGoalInput] = useState(goal)
   const [estimateInput, setEstimateInput] = useState(useEstimate)
@@ -17,7 +18,7 @@ export default function Profile({ userId, profile, goal, manualTarget, useEstima
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [editing, setEditing] = useState(!profile)
+  const [editing, setEditing] = useState(onboarding || !profile)
 
   function resetDraft() {
     setValues(profile ?? {})
@@ -63,11 +64,11 @@ export default function Profile({ userId, profile, goal, manualTarget, useEstima
     if (!editing || saving) return
     setMessage('')
     setError('')
-    if (!fields.name || !Object.hasOwn(sexOptions, fields.sex)) {
-      setError('Enter your name and select an option for sex.')
+    if (!isProfileComplete(fields)) {
+      setError('Complete all profile fields with valid values.')
       return
     }
-    if (!Object.hasOwn(goals, goalInput) || target === null || (estimateInput && energyEstimate.pending)) {
+    if (!isGoalComplete(goalInput, target) || (estimateInput && energyEstimate.pending)) {
       setError('Choose a fitness goal and a valid daily calorie target.')
       return
     }
@@ -77,8 +78,9 @@ export default function Profile({ userId, profile, goal, manualTarget, useEstima
     try {
       await saveAccountRecord('profiles', userId, fields)
       profileSaved = true
-      onSaved(fields)
+      if (!onboarding) onSaved(fields)
       await saveAccountRecord('fitness_goals', userId, settings)
+      if (onboarding) onSaved(fields)
       onGoalSaved(settings)
       setMessage('Changes saved.')
       setEditing(false)
@@ -90,6 +92,7 @@ export default function Profile({ userId, profile, goal, manualTarget, useEstima
   }
 
   return <>
+  {!onboarding && (
   <section className="panel profile-summary" aria-label="Fitness estimates">
     <div className="profile-summary-header">
       <span className="profile-initial" aria-hidden="true">{fields.name ? fields.name[0].toUpperCase() : '?'}</span>
@@ -132,11 +135,18 @@ export default function Profile({ userId, profile, goal, manualTarget, useEstima
       <p className="hint">You can still save your profile and set a manual calorie target if estimates are unavailable.</p>
     </details>
   </section>
+  )}
   <section className="panel">
     <div className="profile-view-header">
-      <h2>Profile</h2>
-      {!editing && <button type="button" className="secondary-button" onClick={startEditing}>Edit profile</button>}
+      <h2>{onboarding ? 'Complete your profile' : 'Profile'}</h2>
+      {!editing && <button type="button" className="secondary-button" onClick={startEditing}>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+        </svg>
+        Edit profile
+      </button>}
     </div>
+    {onboarding && <p className="hint">Fill in all fields and save your fitness goal and daily calorie target to get started.</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
     {editing ? (
@@ -210,11 +220,13 @@ export default function Profile({ userId, profile, goal, manualTarget, useEstima
             </label>}
           </div>
         </div>
+        {onboarding && estimateInput && energyEstimate.pending && <p role="status">Calculating calorie target…</p>}
+        {onboarding && estimateInput && !energyEstimate.pending && target !== null && <p>Calculated daily target: <strong>{target.toLocaleString()} kcal/day</strong></p>}
         {estimateInput && !energyEstimate.pending && target === null && <p className="hint" role="status">Complete the profile and choose a goal for a calculated target, or select Manual Input.</p>}
         <div className="profile-edit-actions">
-          {profile && <button type="button" className="secondary-button" disabled={saving} onClick={cancelEditing}>Cancel</button>}
+          {profile && !onboarding && <button type="button" className="secondary-button" disabled={saving} onClick={cancelEditing}>Cancel</button>}
           <button type="submit" disabled={saving || (estimateInput && (energyEstimate.pending || target === null))}>
-            {saving ? 'Saving…' : 'Save changes'}
+            {saving ? 'Saving…' : onboarding ? 'Complete setup' : 'Save changes'}
           </button>
         </div>
       </form>

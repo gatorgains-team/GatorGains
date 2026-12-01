@@ -1,4 +1,4 @@
-export default function ProgressTab({ summary, selectedDate, loading = false, error = '' }) {
+export default function ProgressTab({ summary, loading = false, error = '' }) {
     const calories = summary?.total_calories ?? 0
     const target = summary?.daily_target ?? 2000
     const remaining = summary?.remaining_calories ?? target
@@ -6,8 +6,7 @@ export default function ProgressTab({ summary, selectedDate, loading = false, er
 
     return (
         <section className="panel" aria-labelledby="progress-title">
-            <h2 id="progress-title">Your Progress</h2>
-            <p className="hint">Calorie progress for {selectedDate}.</p>
+            <h3 id="progress-title">Nutrition</h3>
             {loading && <p role="status">Loading daily progress…</p>}
             {error && <p className="error" role="alert">{error}</p>}
             {!loading && !error && !summary && <p className="hint">No progress data available.</p>}

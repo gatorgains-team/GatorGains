@@ -46,7 +46,7 @@ export function WorkoutHistory({ userId, routine, selectedDate }) {
   }
 
   return <section className="panel" id="workout-history">
-    <h2>{selectedDate ? 'Completed workouts for this day' : 'Workout history'}</h2>
+    {selectedDate ? <h3>Workouts</h3> : <h2>Workout history</h2>}
     {!selectedDate && <div className="journal-date-nav">
       <button type="button" disabled={pending || !rows} onClick={() => setDraft(blank())}>Log a workout</button>
       {routine && <button type="button" disabled={pending || !rows} onClick={() => setDraft({
@@ -81,9 +81,10 @@ export function WorkoutHistory({ userId, routine, selectedDate }) {
   </section>
 }
 
-export function WeightHistory({ userId }) {
+export function WeightHistory({ userId, onWeightSaved }) {
   const { rows, setRows, error, setError } = useHistory('weight_logs', userId)
   const [weight, setWeight] = useState('')
+  const [logging, setLogging] = useState(false)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
 
@@ -97,8 +98,14 @@ export function WeightHistory({ userId }) {
       const entry = await saveWeight(userId, date, Number(weight))
       setRows((current) => [entry, ...(current ?? []).filter((row) => row.log_date !== date)]
         .sort((a, b) => b.log_date.localeCompare(a.log_date)))
-      setMessage('Weight entry saved.')
+      try {
+        await onWeightSaved()
+        setMessage('Weight entry saved.')
+      } catch {
+        setMessage('Weight entry saved. Refresh the page to update your profile.')
+      }
       setWeight('')
+      setLogging(false)
     } catch (failure) {
       setError(failure.message)
     } finally {
@@ -108,24 +115,78 @@ export function WeightHistory({ userId }) {
 
   const difference = rows?.length > 1 ? rows[0].weight_kg - rows.at(-1).weight_kg : null
   return <section className="panel">
-    <h2>Weight history</h2>
-    <form onSubmit={save}>
-      <label>Date<input required name="log_date" type="date" defaultValue={localDateKey()}
-        max={localDateKey()} disabled={pending} /></label>
-      <label>Weight (kg)<input required type="number" min="1" max="700" step="0.1" disabled={pending}
-        value={weight} onChange={(event) => setWeight(event.target.value)} /></label>
-      <button disabled={pending || !rows}>{pending ? 'Saving…' : 'Save weight'}</button>
-    </form>
-    <p className="hint">Saving for a date replaces that day’s entry.</p>
+    <div className="weight-history-header">
+      <h2>Weight history</h2>
+      <button type="button" className="secondary-button" disabled={pending || !rows}
+        aria-expanded={logging} aria-controls="weight-entry-form"
+        onClick={() => { setLogging(!logging); setWeight('') }}>
+        {logging ? 'Cancel' : '+ Log weight'}
+      </button>
+    </div>
+    <div id="weight-entry-form" hidden={!logging}>
+      {logging && <>
+        <form onSubmit={save}>
+          <div className="weight-entry-fields">
+            <label>Date<input required name="log_date" type="date" defaultValue={localDateKey()}
+              max={localDateKey()} disabled={pending} /></label>
+            <label>Weight (kg)<input required type="number" min="1" max="700" step="0.1" disabled={pending}
+              value={weight} onChange={(event) => setWeight(event.target.value)} /></label>
+          </div>
+          <button disabled={pending || !rows}>{pending ? 'Saving…' : 'Save weight'}</button>
+        </form>
+        <p className="hint">Saving for a date replaces that day’s entry.</p>
+      </>}
+    </div>
     {message && <p role="status">{message}</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {!rows && !error && <p role="status">Loading weight history…</p>}
-    {rows?.length === 0 && <p>No weight entries yet.</p>}
-    {difference !== null && <p>Change across displayed entries: {difference > 0 ? '+' : ''}{difference.toFixed(1)} kg</p>}
-    {rows?.length > 0 && <ul className="meal-list">{rows.map((row) => <li key={row.log_date}>
-      <span>{formatDateKey(row.log_date)}</span><strong>{row.weight_kg} kg</strong>
-    </li>)}</ul>}
+    {rows?.length === 0 && <p className="hint">No weight entries yet.</p>}
+    {rows?.length > 0 && <>
+      <div className="weight-latest">
+        <strong>{Number(rows[0].weight_kg).toFixed(1)} kg</strong>
+        <span className="hint">Latest entry · {formatDateKey(rows[0].log_date)}</span>
+      </div>
+      {difference !== null && <>
+        <WeightTrend rows={rows} />
+        <p className="hint">Change across displayed entries: {difference > 0 ? '+' : ''}{difference.toFixed(1)} kg</p>
+      </>}
+      <details className="weight-entries">
+        <summary>View weight entries</summary>
+        <ul className="meal-list">{rows.map((row) => <li key={row.log_date}>
+          <span>{formatDateKey(row.log_date)}</span><strong>{row.weight_kg} kg</strong>
+        </li>)}</ul>
+      </details>
+    </>}
   </section>
+}
+
+// Display only recorded weights, with calendar dates spaced proportionally.
+function WeightTrend({ rows }) {
+  const entries = [...rows].reverse()
+  const weights = entries.map((row) => Number(row.weight_kg))
+  const min = Math.min(...weights)
+  const max = Math.max(...weights)
+  const range = Math.max(max - min, 1)
+  const low = (min + max - range) / 2
+  const first = Date.parse(entries[0].log_date)
+  const last = Date.parse(entries.at(-1).log_date)
+  const points = entries.map((row, index) => ({
+    x: 8 + 304 * (Date.parse(row.log_date) - first) / Math.max(last - first, 1),
+    y: 82 - 70 * (weights[index] - low) / range,
+  }))
+  const latest = points.at(-1)
+  return <>
+    <svg className="weight-trend" viewBox="0 0 320 94" role="img"
+      aria-label={`Recorded weight trend from ${weights[0]} to ${weights.at(-1)} kilograms`}>
+      <path d="M8 12 H312 M8 47 H312 M8 82 H312" fill="none" stroke="#dce7df" />
+      <polyline points={points.map(({ x, y }) => `${x},${y}`).join(' ')}
+        fill="none" stroke="#236d45" strokeWidth="2" strokeLinejoin="round" />
+      <circle cx={latest.x} cy={latest.y} r="3.5" fill="#236d45" />
+    </svg>
+    <div className="weight-trend-dates hint">
+      <span>{entries[0].log_date}</span><span>{entries.at(-1).log_date}</span>
+    </div>
+  </>
 }
 
 export function CalorieHistory({ userId, selectedDate, dailyTarget = 2000 }) {

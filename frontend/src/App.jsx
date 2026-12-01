@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase, signUp, logIn, logOut } from './lib/supabase.js'
-import { validateSignup } from './lib/validation.js'
-import { localDateKey, shiftDateKey, formatDateKey } from './lib/dateUtils.js'
+import { validateSignup, isProfileComplete, isGoalComplete } from './lib/validation.js'
+import { localDateKey, shiftDateKey } from './lib/dateUtils.js'
 import { getMealsForDate, saveMeal, updateMeal, deleteMeal } from './lib/mealLogs.js'
 import ProgressTab from './components/progressTab.jsx'
 import { authenticatedApi, goals, loadAccountRecord } from './lib/account.js'
@@ -239,6 +239,7 @@ function Dashboard({ user }) {
   const [manualTarget, setManualTarget] = useState(2000)
   const [goal, setGoal] = useState('')
   const [goalReady, setGoalReady] = useState(false)
+  const [goalConfigured, setGoalConfigured] = useState(false)
   const [goalError, setGoalError] = useState('')
   const [role, setRole] = useState(null)
   const [meals, setMeals] = useState([])
@@ -278,6 +279,7 @@ function Dashboard({ user }) {
       setGoal(savedGoal)
       setManualTarget(target)
       setUseEstimate(row?.use_estimated_target === true)
+      setGoalConfigured(isGoalComplete(row?.goal, row?.daily_calorie_target))
       setGoalReady(true)
     }).catch((error) => {
       if (current) setGoalError(`Unable to load fitness goals: ${error.message}`)
@@ -424,6 +426,36 @@ function Dashboard({ user }) {
     }
   }
 
+  // Do not render the dashboard until both saved records have loaded.
+  if (profileError || goalError) {
+    return <section className="panel" role="alert">
+      <h2>Unable to load your profile</h2>
+      <p className="error">{profileError || goalError}. Refresh the page to try again.</p>
+    </section>
+  }
+  if (profile === undefined || !goalReady) {
+    return <p role="status">Loading profile and goals…</p>
+  }
+
+  const needsSetup = !isProfileComplete(profile) || !goalConfigured
+  const profilePanel = (
+    <Profile userId={user.id} profile={profile} goal={goal} manualTarget={manualTarget}
+      onboarding={needsSetup} useEstimate={needsSetup && !goalConfigured ? true : useEstimate}
+      onSaved={(values) => {
+        setProfile(values)
+        setRoutine(null)
+      }} onGoalSaved={(settings) => {
+        setGoal(settings.goal)
+        setManualTarget(settings.daily_calorie_target)
+        setUseEstimate(settings.use_estimated_target)
+        setGoalConfigured(true)
+        setRoutine(null)
+        if (needsSetup) setActiveTab('progress')
+      }} />
+  )
+
+  if (needsSetup) return profilePanel
+
   return (
     <>
       <p className="dashboard-welcome">Welcome to GatorGains{profile?.name?.trim() ? `, ${profile.name.trim()}` : ''}!</p>
@@ -443,37 +475,28 @@ function Dashboard({ user }) {
       {useEstimate && activeEstimate.error && <p className="error" role="alert">Calorie estimate unavailable. Using your saved target.</p>}
 
       {activeTab === 'progress' && (
-        <>
-        <DateNavigation date={selectedDate} setDate={setSelectedDate} disabled={mealPending} label="Progress date" />
-        <ProgressTab
-          summary={loadedMealsFor === currentContext ? summary : null}
-          selectedDate={formatDateKey(selectedDate)}
-          loading={mealLoading || summaryPending || (loadedMealsFor !== currentContext && !mealError)}
-          error={mealError || summaryError}
-        />
-        <WorkoutHistory key={selectedDate} userId={user.id} selectedDate={selectedDate} />
-        <WeightHistory userId={user.id} />
-        <CalorieHistory userId={user.id} selectedDate={selectedDate} dailyTarget={dailyTarget} />
-        </>
+        <div className="progress-dashboard">
+          <h2 className="progress-page-title">Your Progress</h2>
+          <DateNavigation date={selectedDate} setDate={setSelectedDate} disabled={mealPending} label="Progress date" />
+          <h2 className="progress-group-title">Daily activity</h2>
+          <div className="panel daily-activity">
+            <ProgressTab
+              summary={loadedMealsFor === currentContext ? summary : null}
+              loading={mealLoading || summaryPending || (loadedMealsFor !== currentContext && !mealError)}
+              error={mealError || summaryError}
+            />
+            <WorkoutHistory key={selectedDate} userId={user.id} selectedDate={selectedDate} />
+          </div>
+          <h2 className="progress-group-title">Long-term progress</h2>
+          <CalorieHistory userId={user.id} selectedDate={selectedDate} dailyTarget={dailyTarget} />
+          <WeightHistory userId={user.id} onWeightSaved={async () => {
+            setProfile(await loadAccountRecord('profiles', user.id))
+            setProfileError('')
+          }} />
+        </div>
       )}
 
-      {activeTab === 'profile' && <>
-        {profileError && <p className="error" role="alert">{profileError}. Refresh the page to try again.</p>}
-        {goalError && <p className="error" role="alert">{goalError}. Refresh the page to try again.</p>}
-        {!profileError && !goalError && (profile === undefined || !goalReady) && <p role="status">Loading profile and goals…</p>}
-        {!profileError && !goalError && profile !== undefined && goalReady && (
-          <Profile userId={user.id} profile={profile} goal={goal} manualTarget={manualTarget}
-            useEstimate={useEstimate} onSaved={(values) => {
-              setProfile(values)
-              setRoutine(null)
-            }} onGoalSaved={(settings) => {
-              setGoal(settings.goal)
-              setManualTarget(settings.daily_calorie_target)
-              setUseEstimate(settings.use_estimated_target)
-              setRoutine(null)
-            }} />
-        )}
-      </>}
+      {activeTab === 'profile' && profilePanel}
       {activeTab === 'workout' && <>
         <Workout key={`${goal}|${savedExperience}`} goal={goal} experience={savedExperience}
           onRoutine={setRoutine} openProfile={() => setActiveTab('profile')} />
