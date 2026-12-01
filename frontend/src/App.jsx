@@ -191,7 +191,7 @@ export default function App() {
             onSubmit={authMode === 'signup' ? handleSignup : handleLogin}
             noValidate
             > 
-            {authMode === 'signup' && <p className="hint">Use your UF email. The GatorGains team must verify your current student status before you sign up.</p>}
+            {authMode === 'signup' && <p className="hint">Use your @ufl.edu email address and confirm it using the verification email.</p>}
             <label htmlFor="email">{authMode === 'signup' ? 'UF email' : 'Email'}</label>
             <input id="email"
             type="email"

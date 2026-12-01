@@ -26,28 +26,27 @@ insert into public.weight_logs (user_id, weight_kg, log_date) values
     ('00000000-0000-4000-8000-000000000001', 78.5, '2026-11-29'),
     ('00000000-0000-4000-8000-000000000002', 83.2, '2026-11-29');
 
-insert into gatorgains_registration.approved_students (email, expires_at) values
-    ('approved-test@ufl.edu', now() + interval '1 day'),
-    ('expired-test@ufl.edu', now() - interval '1 day');
-
 do $$
 begin
-    if public.require_student_email('{"user":{"email":"Approved-Test@UFL.EDU"}}') <> '{}'::jsonb then
-        raise exception 'Approved address cannot register';
+    if exists (
+        select 1 from unnest(array['student@ufl.edu', 'Student-Test@UFL.EDU']) email
+        where public.require_student_email(jsonb_build_object('user', jsonb_build_object('email', email)))
+          is distinct from '{}'::jsonb
+    ) then
+        raise exception 'A UF address cannot register';
     end if;
     if exists (
         select 1 from unnest(array[
-            'expired-test@ufl.edu', 'other@ufl.edu', 'other@example.edu', 'other@dept.ufl.edu', 'other@ufl.edu.example'
-        ]) email
+            'other@example.edu', 'other@example.com', 'other@dept.ufl.edu', 'other@ufl.edu.example',
+            'other@@ufl.edu', '@ufl.edu', 'other name@ufl.edu', '', null
+        ]::text[]) email
         where (public.require_student_email(jsonb_build_object('user', jsonb_build_object('email', email)))
           #>> '{error,http_code}') is distinct from '403'
-    ) then
+    ) or (public.require_student_email('{}'::jsonb) #>> '{error,http_code}') is distinct from '403' then
         raise exception 'An ineligible address passed the signup hook';
     end if;
-    if has_schema_privilege('authenticated', 'gatorgains_registration', 'USAGE')
-        or has_table_privilege('authenticated', 'gatorgains_registration.approved_students', 'SELECT')
-        or has_table_privilege('supabase_auth_admin', 'gatorgains_registration.approved_students', 'INSERT') then
-        raise exception 'Student approval permissions are too broad';
+    if exists (select 1 from pg_namespace where nspname = 'gatorgains_registration') then
+        raise exception 'Obsolete enrollment approval schema still exists';
     end if;
 end;
 $$;
