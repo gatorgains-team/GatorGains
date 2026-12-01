@@ -85,7 +85,6 @@ button:disabled { opacity: .6; cursor: not-allowed; }
   .calorie-bar-value, .calorie-chart-date { font-size: 10px; }
 }
 
-<<<<<<< HEAD
 
 /*Seven-day Calorie Bar Graph*/
 
@@ -150,10 +149,9 @@ button:disabled { opacity: .6; cursor: not-allowed; }
     .weight-stat {padding: 12px }
 
     .weight-stat strong {font-size: 22px;}
-=======
+}
 @media (max-width: 420px) {
   .date-navigation { display: grid; grid-template-columns: 35px minmax(0, 1fr) 35px; }
   .date-navigation .date-calendar { width: 100%; padding: 6px; }
   .date-navigation .date-today { grid-column: 1 / -1; justify-self: center; }
->>>>>>> 793a260f50db57a9261de963a5e3a28e9122efa3
 }

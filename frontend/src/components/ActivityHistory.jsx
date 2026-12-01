@@ -129,7 +129,6 @@ export function WeightHistory({ userId }) {
   </section>
 }
 
-<<<<<<< HEAD
 
 function WeightChart({ rows }) {
   
@@ -265,10 +264,8 @@ function WeightChart({ rows }) {
 
 
 
-export function CalorieHistory({userId, selectedDate, dailyTarget = 2000}) {
-=======
+
 export function CalorieHistory({ userId, selectedDate, dailyTarget = 2000 }) {
->>>>>>> 793a260f50db57a9261de963a5e3a28e9122efa3
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const start = shiftDateKey(selectedDate, -6)
