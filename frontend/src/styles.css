@@ -143,3 +143,26 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 .calorie-bar-value{font-size: 10px;}
 .calorie-chart-date{font-size: 10px;}
 }
+
+
+
+/* Weight History Dashboard       */
+
+
+.weight-dashboard { margin: 20px 0;}
+
+.weight-stats {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; margin-bottom: 20px;}
+
+.weight-stat { background-color: #f1f6f0; border: 1px solid #dce7dd; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 8px;}
+
+.weight-stat span {font-size: 14px; color: #637b69;}
+
+.weight-stat strong {font-size: 26px; color: #193b2a;}
+
+.weight-chart { display: block; width: 100%; height: auto; margin: 15px 0;}
+
+@media (max-width: 480px) {
+    .weight-stat {padding: 12px }
+
+    .weight-stat strong {font-size: 22px;}
+}
