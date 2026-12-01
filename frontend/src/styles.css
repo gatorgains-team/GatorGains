@@ -39,3 +39,54 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 .nav-button.active {background-color: #247547; color: white;}
 
 .nav-button:not(.active):hover { background-color: #d5e6d9;}
+
+/* Circular calorie progress dashboard */
+.calorie-dashboard { display: flex; align-items: center; justify-content: center; gap: 35px; padding: 25px 0; }
+.calorie-ring { width: 200px; height: 200px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.calorie-ring-center { width: 170px; height: 170px; border-radius: 50%; background-color: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.calorie-percentage { font-size: 38px; font-weight: 700; color: #193b2a; }
+.calorie-ring-label { font-size: 14px; color: #637b69; }
+.calorie-stats { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.calorie-stat h3 { font-size: 16px; margin: 0 0 6px; }
+.calorie-stat .calorie-number { font-size: 32px; font-weight: 700; color: #193b2a; margin: 0; overflow-wrap: anywhere; }
+.calorie-stat .remaining { color: #236d45; }
+
+/* Date and calendar navigation */
+.date-navigation { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 15px; margin-bottom: 20px; background-color: #ffffff; border: 1px solid #dce7dd; border-radius: 14px; }
+.date-navigation .date-arrow { width: 45px; height: 45px; padding: 0; margin: 0; background-color: #e2eee4; color: #236d45; border: none; border-radius: 8px; font-size: 18px; cursor: pointer; flex-shrink: 0; }
+.date-navigation .date-calendar { width: 180px; min-width: 0; height: 45px; padding: 10px; margin: 0; box-sizing: border-box; border: 1px solid #dce7dd; border-radius: 8px; background-color: #ffffff; color: #193b2a; font-size: 16px; font-weight: 600; cursor: pointer; }
+.date-navigation .date-today { width: auto; height: 45px; padding: 0 18px; margin: 0; background-color: #e2eee4; color: #236d45; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+.date-navigation .date-arrow:hover:not(:disabled), .date-navigation .date-today:hover:not(:disabled) { background-color: #236d45; color: #ffffff; }
+.date-navigation button:disabled, .date-navigation input:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Seven-day calorie chart. Scroll the chart, not the entire page, on narrow screens. */
+.calorie-chart-scroll { overflow-x: auto; padding: 26px 0 30px; margin: 14px 0 10px; }
+.calorie-chart { display: flex; justify-content: space-between; gap: 10px; height: 220px; min-width: 310px; position: relative; }
+.calorie-chart-column { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; position: relative; }
+.calorie-bar-area { height: 100%; width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid #dce7dd; position: relative; }
+.calorie-bar { width: 70%; max-width: 45px; background-color: #8fbc98; border-radius: 6px 6px 0 0; transition: height 0.3s ease; }
+.calorie-bar.selected-bar { background-color: #236d45; }
+.calorie-bar-value { position: absolute; left: 50%; transform: translateX(-50%); max-width: 100%; width: max-content; margin: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.calorie-chart-date { position: absolute; bottom: -25px; font-size: 12px; color: #637b69; }
+.calorie-target-line { position: absolute; left: 0; right: 0; border-top: 2px dashed #829e85; pointer-events: none; }
+.calorie-chart-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 15px; font-size: 12px; color: #637b69; }
+.calorie-chart-legend > span { display: flex; align-items: center; gap: 6px; }
+.legend-square { display: inline-block; width: 12px; height: 12px; min-width: 12px; flex-shrink: 0; background-color: #8fbc98; border-radius: 3px; }
+.legend-square.selected-square { background-color: #236d45; }
+
+@media (max-width: 480px) {
+  .calorie-dashboard { flex-direction: column; gap: 20px; }
+  .calorie-stats { text-align: center; }
+  .date-navigation { gap: 8px; padding: 10px; }
+  .date-navigation .date-calendar { width: 140px; font-size: 14px; }
+  .date-navigation .date-arrow { width: 35px; }
+  .date-navigation .date-today { padding: 0 10px; }
+  .calorie-chart { gap: 5px; height: 180px; }
+  .calorie-bar-value, .calorie-chart-date { font-size: 10px; }
+}
+
+@media (max-width: 420px) {
+  .date-navigation { display: grid; grid-template-columns: 35px minmax(0, 1fr) 35px; }
+  .date-navigation .date-calendar { width: 100%; padding: 6px; }
+  .date-navigation .date-today { grid-column: 1 / -1; justify-self: center; }
+}
