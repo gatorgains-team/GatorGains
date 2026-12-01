@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
+from .energy import CalorieEstimateInput, CalorieEstimateResponse, calculate_energy
 from .workouts import router
 
 app = FastAPI(title="GatorGains API", version="0.1.0")
@@ -24,10 +25,16 @@ def health():
 
 @app.post("/api/calories/summary")
 def calorie_summary(details: CalorieSummaryInput):
-    """Calculate a demo daily total. Nothing is saved to a database yet."""
+    """Calculate daily calorie totals from the supplied meals without storing them."""
     total = sum(meal.calories for meal in details.meals)
     return {
         "total_calories": total,
         "daily_target": details.daily_target,
         "remaining_calories": details.daily_target - total,
     }
+
+
+@app.post("/api/calories/estimate", response_model=CalorieEstimateResponse)
+def calorie_estimate(details: CalorieEstimateInput):
+    """Calculate BMI, estimated BMR, maintenance calories, and a goal-based target."""
+    return calculate_energy(details)

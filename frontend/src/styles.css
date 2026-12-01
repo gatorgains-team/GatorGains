@@ -90,3 +90,90 @@ button:disabled { opacity: .6; cursor: not-allowed; }
   .date-navigation .date-calendar { width: 100%; padding: 6px; }
   .date-navigation .date-today { grid-column: 1 / -1; justify-self: center; }
 }
+
+/* Profile field groups */
+.profile-group-title { margin: .75rem 0 0; font-size: 1rem; color: #526a5c; }
+.profile-group-title:not(:first-child) { border-top: 1px solid #dce7df; padding-top: .75rem; }
+.profile-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.profile-row-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.profile-row label { display: block; min-width: 0; }
+@media (max-width: 480px) {
+  .profile-row, .profile-row-three { grid-template-columns: 1fr; }
+}
+
+/* Compact signed-in header and profile estimates */
+.signed-in-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.signed-in-header h1 { font-size: 2rem; margin: 0; }
+.signed-in-header button { margin: 0; padding: .5rem .85rem; }
+.dashboard-welcome { margin: .5rem 0; }
+.fitness-estimates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin: .75rem 0; }
+.fitness-estimates > div { background: #edf7ee; border-radius: 8px; padding: .75rem; min-width: 0; }
+.fitness-estimates dt, .fitness-estimates small { color: #526a5c; font-size: .8rem; }
+.fitness-estimates dd small { display: block; font-weight: 400; }
+.fitness-estimates dd { margin: .25rem 0; font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
+.fitness-estimate-info { color: #526a5c; font-size: .9rem; }
+.fitness-estimate-info summary { cursor: pointer; }
+.fitness-estimate-info p { margin: .5rem 0; }
+@media (max-width: 480px) {
+  .fitness-estimates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Unified profile settings */
+.panel .profile-target-mode { margin-top: .55rem; }
+.profile-target-mode legend { font-size: .95rem; font-weight: 650; padding: 0; }
+.profile-target-mode label { display: block; }
+.profile-target-mode label.inline-check { display: flex; }
+
+/* Profile summary */
+.profile-summary-header { display: flex; align-items: center; gap: .75rem; }
+.profile-initial { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex-shrink: 0; border-radius: 50%; background: #e2eee4; color: #236d45; font-size: 1.1rem; font-weight: 700; }
+.profile-summary-header h2, .profile-summary-header p { margin: 0; overflow-wrap: anywhere; }
+.profile-summary-header p, .profile-summary-note { color: #526a5c; font-size: .9rem; }
+.profile-summary .fitness-estimates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.profile-summary .fitness-estimates dd { font-size: 1.4rem; }
+.fitness-estimates .daily-target-card { background: #236d45; color: white; }
+.fitness-estimates .daily-target-card dt, .fitness-estimates .daily-target-card small { color: #e2eee4; }
+.profile-summary-note { margin: .75rem 0 .35rem; }
+
+/* Saved profile view */
+.profile-view-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.profile-view-header h2, .profile-view-header button { margin: 0; }
+.profile-view-header button { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .85rem; }
+.profile-view-header button, .profile-edit-actions .secondary-button { background: white; border: 1px solid #b5cbb9; color: #236d45; }
+.profile-view-header button:hover, .profile-edit-actions .secondary-button:hover { background: #e4f0e7; }
+.profile-readonly-group + .profile-readonly-group { border-top: 1px solid #dce7df; padding-top: .75rem; }
+.profile-readonly dl { margin: .75rem 0 1rem; }
+.profile-readonly dt { color: #526a5c; font-size: .9rem; }
+.profile-readonly dd { margin: .25rem 0 0; padding: .8rem; border-radius: 8px; background: #f4f7f3; font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
+.profile-edit-actions { display: flex; gap: 1.25rem; align-items: stretch; margin-top: 1rem; }
+.profile-edit-actions button { margin: 0; }
+.profile-edit-actions button[type="submit"] { flex: 1; }
+
+/* Progress layout C: daily activity and long-term progress */
+.progress-dashboard { display: grid; gap: 1rem; }
+.progress-dashboard > .panel, .progress-dashboard > .date-navigation { margin: 0; }
+.progress-page-title { margin: 0; font-size: 1.4rem; }
+.progress-group-title { margin: .25rem 0 0; color: #526a5c; font-size: 1rem; }
+.daily-activity > .panel { margin: 0; padding: 0; border: 0; border-radius: 0; }
+.daily-activity > .panel + .panel { border-top: 1px solid #dce7df; margin-top: 1rem; padding-top: 1rem; }
+.daily-activity h3 { margin: 0 0 .5rem; font-size: 1rem; }
+.daily-activity .calorie-dashboard { padding: .5rem 0; gap: 1.25rem; }
+.daily-activity .calorie-ring { width: 150px; height: 150px; }
+.daily-activity .calorie-ring-center { width: 126px; height: 126px; }
+.daily-activity .calorie-percentage { font-size: 30px; }
+.daily-activity .calorie-stats { gap: .75rem; }
+.daily-activity .calorie-stat .calorie-number { font-size: 1.5rem; }
+.daily-activity #workout-history > p:last-child { margin-bottom: 0; }
+.weight-history-header, .weight-latest, .weight-trend-dates { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.weight-history-header { margin-bottom: .75rem; }
+.weight-history-header h2, .weight-history-header button, .weight-latest .hint { margin: 0; }
+.weight-history-header button { padding: .5rem .75rem; }
+.weight-entry-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.weight-entry-fields label { min-width: 0; }
+.weight-latest strong { font-size: 1.5rem; }
+.weight-trend { display: block; width: 100%; margin-top: .75rem; }
+.weight-trend-dates { font-size: .75rem; margin-bottom: .5rem; }
+.weight-entries summary { cursor: pointer; color: #236d45; font-size: .9rem; }
+@media (max-width: 480px) {
+  .weight-entry-fields { grid-template-columns: 1fr; }
+}
