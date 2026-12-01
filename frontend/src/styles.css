@@ -155,3 +155,36 @@ button:disabled { opacity: .6; cursor: not-allowed; }
   .date-navigation .date-calendar { width: 100%; padding: 6px; }
   .date-navigation .date-today { grid-column: 1 / -1; justify-self: center; }
 }
+
+.profile-form {display: flex; flex-direction: column;  gap: 20px;}
+
+
+.profile-section {background-color: #f7faf6; border: 1px solid #dce7dd; border-radius: 12px; padding: 20px;  display: flex; flex-direction: column; gap: 15px;}
+
+
+.profile-section h3 { color: #236d45; font-size: 18px; font-weight: 600; margin: 0; padding-bottom: 12px; border-bottom: 1px solid #dce7dd;}
+
+
+.profile-grid {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px;}
+
+.profile-section label { display: flex; flex-direction: column; gap: 8px; min-width: 0; color: #193b2a; font-weight: 500;}
+
+/* Profile input fields */
+.profile-section input,
+.profile-section select { width: 100%; min-width: 0; box-sizing: border-box; background-color: #ffffff; border: 1px solid #dce7dd; border-radius: 8px; padding: 12px; font-size: 14px;}
+
+
+.profile-section input:focus,
+.profile-section select:focus {border-color: #236d45; outline: 2px solid #236d45; outline-offset: 1px;}
+
+
+.profile-save-button { width: 100%; background-color: #236d45;color: #ffffff; border: none; border-radius: 8px; padding: 14px;font-size: 16px; font-weight: 600; cursor: pointer;}
+
+.profile-save-button:hover:not(:disabled) { background-color: #193b2a;}
+
+.profile-save-button:disabled {opacity: 0.5; cursor: not-allowed;}
+
+/* Mobile screen adjustments */
+@media (max-width: 600px) { .profile-grid {  grid-template-columns: 1fr;  }
+.profile-section { padding: 15px }
+}
