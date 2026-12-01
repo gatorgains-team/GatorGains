@@ -129,6 +129,7 @@ export function WeightHistory({ userId }) {
   </section>
 }
 
+<<<<<<< HEAD
 
 function WeightChart({ rows }) {
   
@@ -265,96 +266,69 @@ function WeightChart({ rows }) {
 
 
 export function CalorieHistory({userId, selectedDate, dailyTarget = 2000}) {
+=======
+export function CalorieHistory({ userId, selectedDate, dailyTarget = 2000 }) {
+>>>>>>> 793a260f50db57a9261de963a5e3a28e9122efa3
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const start = shiftDateKey(selectedDate, -6)
 
-
-  useEffect(() => {let current = true 
+  useEffect(() => {
+    let current = true
     setError('')
     setResult(null)
-
     loadCalorieHistory(userId, start, selectedDate).then((totals) => {
-        if (current) setResult({ selectedDate, totals })})
-      .catch((failure) => {if (current) setError(failure.message)})
-
+      if (current) setResult({ selectedDate, totals })
+    }).catch((failure) => {
+      if (current) setError(failure.message)
+    })
     return () => { current = false }
   }, [userId, start, selectedDate])
 
- 
-  const days = Array.from({ length: 7 },(_, index) => shiftDateKey(start, index))
-
-  
+  const days = Array.from({ length: 7 }, (_, index) => shiftDateKey(start, index))
   const maxCalories = Math.max(1, dailyTarget, ...days.map((date) => result?.totals?.[date] ?? 0))
 
   return (
     <section className="panel">
       <h2>Seven-day calorie history</h2>
-
-      <p className="hint">
-        Track your calorie intake over the last seven days.
-      </p>
-
-      {error && (<p className="error" role="alert">{error}</p>)}
-
-      
+      <p className="hint">Track your calorie intake over the last seven days.</p>
+      {error && <p className="error" role="alert">{error}</p>}
       {!error && result?.selectedDate !== selectedDate && (
-        <p role="status">Loading calorie history…</p>)}
-
+        <p role="status">Loading calorie history…</p>
+      )}
       {!error && result?.selectedDate === selectedDate && (
         <>
-          <div className="calorie-chart">
-            <div
-              className="calorie-target-line"
-              style={{bottom: `${(dailyTarget / maxCalories) * 100}%`}}
-            />
-
-            {days.map((date) => {const hasMeals = Object.hasOwn(result.totals, date)
-              const calories = result.totals[date] ?? 0
-              const percentage = (calories / maxCalories) * 100
-
-              return (
-                <div className="calorie-chart-column" key={date}>
-
-                  <div className="calorie-bar-area">
-
-                    <div
-                      className={`calorie-bar ${date === selectedDate ? 'selected-bar' : ''}`}
-                      style={{ height: `${percentage}%` }}
-                      title={`${formatDateKey(date)}: ${hasMeals ? `${calories} cal` : 'No meals logged'}`}
-                    >
-                      <span className="calorie-bar-value">
+          <div className="calorie-chart-scroll" role="region" aria-label="Seven-day calorie chart" tabIndex={0}>
+            <div className="calorie-chart">
+              <div className="calorie-target-line"
+                style={{ bottom: `${(dailyTarget / maxCalories) * 100}%` }} />
+              {days.map((date) => {
+                const hasMeals = Object.hasOwn(result.totals, date)
+                const calories = result.totals[date] ?? 0
+                const percentage = (calories / maxCalories) * 100
+                const description = `${formatDateKey(date)}: ${hasMeals ? `${calories} cal` : 'No meals logged'}`
+                return (
+                  <div className="calorie-chart-column" key={date} title={description}>
+                    <div className="calorie-bar-area">
+                      <div className={`calorie-bar ${date === selectedDate ? 'selected-bar' : ''}`}
+                        style={{ height: `${percentage}%` }} />
+                      <span className="calorie-bar-value" style={{ bottom: `calc(${percentage}% + 4px)` }}>
                         {hasMeals ? calories.toLocaleString() : '—'}
                       </span>
                     </div>
-
+                    <span className="calorie-chart-date">{date.slice(5).replace('-', '/')}</span>
                   </div>
-                  <span className="calorie-chart-date">
-                    {date.slice(5).replace('-', '/')}
-                  </span>
-
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
           <div className="calorie-chart-legend">
-            <span>
-              <span className="legend-square" />
-              Calories consumed
-            </span>
-
-            <span>
-              <span className="legend-square selected-square" />
-              Selected day
-            </span>
+            <span><span className="legend-square" />Calories consumed</span>
+            <span><span className="legend-square selected-square" />Selected day</span>
           </div>
-
-          <p className="hint">
-            Daily calorie target: {dailyTarget.toLocaleString()} cal
-          </p>
+          <p className="hint">Daily calorie target: {dailyTarget.toLocaleString()} cal</p>
         </>
       )}
     </section>
   )
 }
-

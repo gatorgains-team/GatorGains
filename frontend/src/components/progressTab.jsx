@@ -12,7 +12,6 @@ export default function ProgressTab({ summary, selectedDate, loading = false, er
             {error && <p className="error" role="alert">{error}</p>}
             {!loading && !error && !summary && <p className="hint">No progress data available.</p>}
             {!loading && !error && summary && (
-
                 <div className="calorie-dashboard">
                     <div className="calorie-ring"
                         role="progressbar"
@@ -22,15 +21,12 @@ export default function ProgressTab({ summary, selectedDate, loading = false, er
                         aria-valuemax={100}
                         style={{ background: `conic-gradient(#236d45 ${percentage}%, #e2eee4 ${percentage}%)` }}
                     >
-
                         <div className="calorie-ring-center">
                             <span className="calorie-percentage">
                                 {Math.round(percentage)}%
                             </span>
-
                             <span className="calorie-ring-label">
                                 Daily target
-
                             </span>
                         </div>
                     </div>
@@ -40,7 +36,6 @@ export default function ProgressTab({ summary, selectedDate, loading = false, er
                             <p className="calorie-number">
                                 {calories.toLocaleString()}
                             </p>
-
                             <span className="hint">of {target.toLocaleString()} cal</span>
                         </div>
                         <div className="calorie-stat">
@@ -52,8 +47,6 @@ export default function ProgressTab({ summary, selectedDate, loading = false, er
                         </div>
                     </div>
                 </div>
-
-
             )}
         </section>
     )
