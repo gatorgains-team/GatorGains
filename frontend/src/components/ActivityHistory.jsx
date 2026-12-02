@@ -115,6 +115,18 @@ export function WeightHistory({ userId, onWeightSaved }) {
 
   const difference = rows?.length > 1 ? rows[0].weight_kg - rows.at(-1).weight_kg : null
   return <section className="panel">
+
+    <h2>Weight history</h2>
+    <WeightChart rows={rows} />
+    <form onSubmit={save}>
+      <label>Date<input required name="log_date" type="date" defaultValue={localDateKey()}
+        max={localDateKey()} disabled={pending} /></label>
+      <label>Weight (kg)<input required type="number" min="1" max="700" step="0.1" disabled={pending}
+        value={weight} onChange={(event) => setWeight(event.target.value)} /></label>
+      <button disabled={pending || !rows}>{pending ? 'Saving…' : 'Save weight'}</button>
+    </form>
+    <p className="hint">Saving for a date replaces that day’s entry.</p>
+
     <div className="weight-history-header">
       <h2>Weight history</h2>
       <button type="button" className="secondary-button" disabled={pending || !rows}
@@ -137,6 +149,7 @@ export function WeightHistory({ userId, onWeightSaved }) {
         <p className="hint">Saving for a date replaces that day’s entry.</p>
       </>}
     </div>
+
     {message && <p role="status">{message}</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {!rows && !error && <p role="status">Loading weight history…</p>}
@@ -159,6 +172,143 @@ export function WeightHistory({ userId, onWeightSaved }) {
     </>}
   </section>
 }
+
+
+
+function WeightChart({ rows }) {
+  
+  if (!rows || rows.length === 0) return null
+
+
+  const entries = [...rows].sort((a, b) =>
+    a.log_date.localeCompare(b.log_date)
+  )
+
+
+  const weights = entries.map((row) => Number(row.weight_kg))
+
+  const latest = weights[weights.length - 1]
+  const difference = latest - weights[0]
+
+
+  const minimum = Math.min(...weights) - 1
+  const maximum = Math.max(...weights) + 1
+  const range = maximum - minimum
+
+  const width = 340
+  const height = 180
+  const padding = 35
+
+ 
+  const points = entries.map((row, index) => ({
+    x: entries.length === 1
+      ? width / 2
+      : padding + (index / (entries.length - 1))
+        * (width - padding * 2),
+
+    y: height - padding - ((Number(row.weight_kg) - minimum) / range) * (height - padding * 2),
+
+    date: row.log_date, weight: Number(row.weight_kg)
+  }))
+
+  const line = points.map((point) =>  `${point.x},${point.y}` ).join(' ')
+
+  return ( <div className="weight-dashboard">
+
+  
+      <div className="weight-stats">
+
+        <div className="weight-stat">
+          <span>Latest weight</span>
+          <strong>{latest.toFixed(1)} kg</strong>
+        </div>
+
+        <div className="weight-stat">
+          <span>Overall change</span>
+          <strong>
+            {difference > 0 ? '+' : ''}
+            {difference.toFixed(1)} kg
+          </strong>
+        </div>
+
+      </div>
+      <svg
+        className="weight-chart"
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label="Recorded weight history"
+      >
+
+        {[0, 1, 2, 3, 4].map((index) => {const value = minimum + (range / 4) * index
+
+          const y = height - padding - ((value - minimum) / range) * (height - padding * 2)
+
+          return (
+            <g key={index}>
+              <line
+                x1={padding}
+                y1={y}
+                x2={width - padding}
+                y2={y}
+                stroke="#dce7dd"
+              />
+
+              <text
+                x={padding - 5}
+                y={y + 4}
+                textAnchor="end"
+                fontSize="9"
+                fill="#637b69"
+              >
+                {value.toFixed(1)}
+              </text>
+            </g>
+          )
+        })}
+
+    
+        <polyline points={line} fill="none" stroke="#236d45" strokeWidth="3" strokeLinejoin="round" />
+
+        
+        {points.map((point, index) => (
+        <g key={point.date}>
+
+            <circle 
+            cx={point.x}
+              cy={point.y}
+              r="4"
+              fill="#236d45"
+            >
+              <title>
+                {formatDateKey(point.date)}:
+                {point.weight} kg
+              </title>
+            </circle>
+
+            {(index === 0 ||index === points.length - 1 || points.length <= 5) && (
+              <text
+                x={point.x}
+                y={height - 12}
+                textAnchor="middle"
+                fontSize="10"
+                fill="#637b69"
+              >
+                {point.date.slice(5).replace('-', '/')}
+              </text>
+            )}
+
+          </g>
+        ))}
+
+      </svg>
+
+    </div>
+  )
+}
+
+
+
+
 
 // Display only recorded weights, with calendar dates spaced proportionally.
 function WeightTrend({ rows }) {
@@ -189,6 +339,7 @@ function WeightTrend({ rows }) {
   </>
 }
 
+
 export function CalorieHistory({ userId, selectedDate, dailyTarget = 2000 }) {
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
@@ -207,6 +358,16 @@ export function CalorieHistory({ userId, selectedDate, dailyTarget = 2000 }) {
   }, [userId, start, selectedDate])
 
   const days = Array.from({ length: 7 }, (_, index) => shiftDateKey(start, index))
+
+const calorieTotals = new Map(
+  Object.entries(result?.totals ?? {})
+)
+
+const maxCalories = Math.max(
+  1,
+  dailyTarget,
+  ...days.map((date) => calorieTotals.get(date) ?? 0)
+)
   const maxCalories = Math.max(1, dailyTarget, ...days.map((date) => result?.totals?.[date] ?? 0))
 
   return (
@@ -224,8 +385,13 @@ export function CalorieHistory({ userId, selectedDate, dailyTarget = 2000 }) {
               <div className="calorie-target-line"
                 style={{ bottom: `${(dailyTarget / maxCalories) * 100}%` }} />
               {days.map((date) => {
+feature/user-profile
+                const hasMeals = calorieTotals.has(date)
+                const calories = calorieTotals.get(date) ?? 0
+
                 const hasMeals = Object.hasOwn(result.totals, date)
                 const calories = result.totals[date] ?? 0
+ main
                 const percentage = (calories / maxCalories) * 100
                 const description = `${formatDateKey(date)}: ${hasMeals ? `${calories} cal` : 'No meals logged'}`
                 return (
