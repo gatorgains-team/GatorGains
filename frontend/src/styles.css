@@ -61,6 +61,11 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 
 /* Seven-day calorie chart. Scroll the chart, not the entire page, on narrow screens. */
 .calorie-chart-scroll { overflow-x: auto; padding: 26px 0 30px; margin: 14px 0 10px; }
+.calorie-chart-controls { display: none; }
+@media (max-width: 27rem) {
+  .calorie-chart-controls { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: space-between; }
+  .calorie-chart-controls button { padding: .5rem; font-size: .8rem; }
+}
 .calorie-chart { display: flex; justify-content: space-between; gap: 10px; height: 220px; min-width: 310px; position: relative; }
 .calorie-chart-column { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; position: relative; }
 .calorie-bar-area { height: 100%; width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid #dce7dd; position: relative; }

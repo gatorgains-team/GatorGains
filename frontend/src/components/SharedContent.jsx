@@ -195,12 +195,12 @@ function ContentEditor({ group }) {
                 min={config.min} max={config.max} maxLength={config.min === undefined ? config.max : undefined} />}
           </label>
         })}
-        <button disabled={pending}>{pending ? 'Saving…' : 'Save content'}</button>
+        <button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save content'}</button>
         {draft.id && !confirmRemove && <button type="button" className="secondary-button"
           onClick={() => setConfirmRemove(true)}>Remove item</button>}
         {confirmRemove && <>
           <p role="status">Remove {draft[labelKey]} from the shared catalog?</p>
-          <button value="remove" formNoValidate>Confirm removal</button>
+          <button type="submit" value="remove" formNoValidate>Confirm removal</button>
           <button type="button" className="secondary-button" onClick={() => setConfirmRemove(false)}>Cancel</button>
         </>}
       </fieldset>

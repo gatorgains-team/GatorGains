@@ -50,7 +50,7 @@ export default function Workout({ goal, experience, openProfile, onRoutine }) {
           <option value="gym">Gym</option>
         </select>
       </label>
-      <button disabled={pending}>{pending ? 'Finding exercises…' : 'Get workout'}</button>
+      <button type="submit" disabled={pending}>{pending ? 'Finding exercises…' : 'Get workout'}</button>
     </form> : <button type="button" onClick={openProfile}>Set a fitness goal in Profile</button>}
     {error && <p className="error" role="alert">{error}</p>}
     {routine?.exercises.length === 0 && <p role="status">No exercises match these preferences.</p>}

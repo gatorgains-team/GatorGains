@@ -30,6 +30,17 @@ describe('validateSignup', () => {
     expect(validateSignup('not-an-email', 'example-password').errors.email).toBeTruthy()
   })
 
+  it.each(['@ufl.edu', 'student@', 'student@@ufl.edu', 'student@ufl', 'student@.edu', 'student@ufl.', 'stu dent@ufl.edu'])(
+    'rejects malformed email (%s)', (email) => {
+      expect(validateSignup(email, 'example-password1').errors.email).toBe('Enter a valid email address.')
+    },
+  )
+
+  it('rejects a long malformed domain without backtracking', () => {
+    const email = 'student@' + 'a.'.repeat(20000) + 'invalid domain'
+    expect(validateSignup(email, 'example-password1').errors.email).toBe('Enter a valid email address.')
+  })
+
   it('rejects short passwords', () => {
     expect(validateSignup('student@ufl.edu', 'short').errors.password).toBeTruthy()
   })

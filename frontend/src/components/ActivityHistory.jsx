@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatDateKey, localDateKey, shiftDateKey } from '../lib/dateUtils.js'
 import { loadCalorieHistory, loadHistory, saveWeight, saveWorkout } from '../lib/activity.js'
 
@@ -64,7 +64,7 @@ export function WorkoutHistory({ userId, routine, selectedDate }) {
           onChange={(event) => setDraft({ ...draft, duration: event.target.value })} /></label>
         <label>Notes<textarea maxLength={2000} value={draft.notes}
           onChange={(event) => setDraft({ ...draft, notes: event.target.value })} /></label>
-        <button disabled={!draft.title.trim()}>{pending ? 'Saving…' : 'Save workout'}</button>
+        <button type="submit" disabled={!draft.title.trim()}>{pending ? 'Saving…' : 'Save workout'}</button>
         <button type="button" className="secondary-button" onClick={() => setDraft(null)}>Cancel</button>
       </fieldset>
     </form>}
@@ -131,7 +131,7 @@ export function WeightHistory({ userId, onWeightSaved }) {
             <label>Weight (kg)<input required type="number" min="1" max="700" step="0.1" disabled={pending}
               value={weight} onChange={(event) => setWeight(event.target.value)} /></label>
           </div>
-          <button disabled={pending || !rows}>{pending ? 'Saving…' : 'Save weight'}</button>
+          <button type="submit" disabled={pending || !rows}>{pending ? 'Saving…' : 'Save weight'}</button>
         </form>
         <p className="hint">Saving for a date replaces that day’s entry.</p>
       </>}
@@ -218,6 +218,7 @@ export function CalorieHistory({ userId, selectedDate, dailyTarget = 2000 }) {
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const start = shiftDateKey(selectedDate, -6)
+  const chartScroll = useRef(null)
 
   useEffect(() => {
     let current = true
@@ -244,7 +245,11 @@ export function CalorieHistory({ userId, selectedDate, dailyTarget = 2000 }) {
       )}
       {!error && result?.selectedDate === selectedDate && (
         <>
-          <div className="calorie-chart-scroll" role="region" aria-label="Seven-day calorie chart" tabIndex={0}>
+          <div className="calorie-chart-controls">
+            <button type="button" className="secondary-button" onClick={() => chartScroll.current?.scrollBy({ left: -150 })}>Scroll left</button>
+            <button type="button" className="secondary-button" onClick={() => chartScroll.current?.scrollBy({ left: 150 })}>Scroll right</button>
+          </div>
+          <div ref={chartScroll} className="calorie-chart-scroll" role="region" aria-label="Seven-day calorie chart">
             <div className="calorie-chart">
               <div className="calorie-target-line"
                 style={{ bottom: `${(dailyTarget / maxCalories) * 100}%` }} />
