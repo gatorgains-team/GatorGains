@@ -47,7 +47,11 @@ def api(monkeypatch):
             assert request.headers["Prefer"] == "return=representation"
             return httpx.Response(200, json=[{**next(row for row in CATALOG if row["id"] == EXERCISE_ID), "instructions": "New instructions"}])
         equipment = request.url.params.get("equipment", "in.(none,dumbbells,gym)")
-        return httpx.Response(200, json=[row for row in CATALOG if row["equipment"] in equipment])
+        difficulty = request.url.params.get("difficulty", "in.(beginner,intermediate,advanced)")
+        return httpx.Response(200, json=[
+            row for row in CATALOG
+            if row["equipment"] in equipment and row["difficulty"] in difficulty
+        ])
 
     monkeypatch.setenv("SUPABASE_URL", "https://project.example")
     monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "test-publishable")

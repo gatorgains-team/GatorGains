@@ -61,12 +61,6 @@ def recommend(workout: WorkoutRequest, session: CurrentSession):
         "advanced": None,
         None: "in.(beginner,intermediate)",
     }
-    allowed = {
-        "beginner": {"beginner"},
-        "intermediate": {"beginner", "intermediate"},
-        "advanced": {"beginner", "intermediate", "advanced"},
-        None: {"beginner", "intermediate"},
-    }
     difficulty_filter = difficulty_filters[workout.experience]
     exercises = session.request("GET", CATALOG, params={
         "select": FIELDS,
@@ -75,7 +69,6 @@ def recommend(workout: WorkoutRequest, session: CurrentSession):
         **({"difficulty": difficulty_filter} if difficulty_filter else {}),
     })
     by_emphasis = {"strength": [], "conditioning": []}
-    exercises = [exercise for exercise in exercises if exercise["difficulty"] in allowed[workout.experience]]
     difficulty_order = {"advanced": 0, "intermediate": 1, "beginner": 2}
     exercises.sort(key=lambda exercise: (
         exercise["equipment"] != workout.equipment,

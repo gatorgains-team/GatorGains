@@ -7,31 +7,26 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 // Supabase operations must handle this or wait for a configured project.
 export const supabase = url && key ? createClient(url, key) : null
 
-//Signup or register a new user
-export async function signUp(email, password){
-    if (!supabase) throw new Error("Supabase is not configured");
+export async function signUp(email, password) {
+  if (!supabase) throw new Error('Supabase is not configured')
 
-    return supabase.auth.signUp({
-        email,
-        password,
-    });
+  return supabase.auth.signUp({
+    email,
+    password,
+  })
 }
 
+export async function logIn(email, password) {
+  if (!supabase) throw new Error('Supabase is not configured')
 
-//Log in an existing user
-export async function logIn(email, password){
-    if (!supabase) throw new Error("Supabase is not configured");
-
-    return supabase.auth.signInWithPassword({
-        email,
-        password,
-
-    });
+  return supabase.auth.signInWithPassword({
+    email,
+    password,
+  })
 }
 
-//Log out of the application
-export async function logOut(){
-    if (!supabase) throw new Error("Supabase is not configured");
+export async function logOut() {
+  if (!supabase) throw new Error('Supabase is not configured')
 
-    return supabase.auth.signOut();
+  return supabase.auth.signOut()
 }
