@@ -164,15 +164,19 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 .daily-activity .calorie-stats { gap: .75rem; }
 .daily-activity .calorie-stat .calorie-number { font-size: 1.5rem; }
 .daily-activity #workout-history > p:last-child { margin-bottom: 0; }
-.weight-history-header, .weight-latest, .weight-trend-dates { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.weight-history-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
 .weight-history-header { margin-bottom: .75rem; }
-.weight-history-header h2, .weight-history-header button, .weight-latest .hint { margin: 0; }
+.weight-history-header h2, .weight-history-header button { margin: 0; }
 .weight-history-header button { padding: .5rem .75rem; }
 .weight-entry-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .weight-entry-fields label { min-width: 0; }
-.weight-latest strong { font-size: 1.5rem; }
-.weight-trend { display: block; width: 100%; margin-top: .75rem; }
-.weight-trend-dates { font-size: .75rem; margin-bottom: .5rem; }
+/* Weight chart and summary cards adapted from Bianca's frontend changes. */
+.weight-dashboard { margin: .75rem 0; }
+.weight-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.weight-stat { background-color: #f1f6f0; border: 1px solid #dce7dd; border-radius: 12px; padding: .85rem; display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+.weight-stat span { font-size: .85rem; color: #637b69; }
+.weight-stat strong { font-size: 1.5rem; color: #193b2a; overflow-wrap: anywhere; }
+.weight-chart { display: block; width: 100%; height: auto; margin: .75rem 0; }
 .weight-entries summary { cursor: pointer; color: #236d45; font-size: .9rem; }
 @media (max-width: 480px) {
   .weight-entry-fields { grid-template-columns: 1fr; }
