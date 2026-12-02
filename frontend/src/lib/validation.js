@@ -1,13 +1,14 @@
 // Mirror the signup checks configured in Supabase Auth for immediate form feedback.
 export function validateSignup(email, password) {
   const normalizedEmail = email.trim().toLowerCase()
+  const [local, domain, extra] = normalizedEmail.split('@')
   const errors = {}
 
   if (!normalizedEmail) {
     errors.email = 'Email is required.'
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+  } else if (!local || !domain || extra !== undefined || /\s/.test(normalizedEmail) || !domain.slice(1, -1).includes('.')) {
     errors.email = 'Enter a valid email address.'
-  } else if (normalizedEmail.split('@')[1] !== 'ufl.edu') {
+  } else if (domain !== 'ufl.edu') {
     errors.email = 'Use your @ufl.edu email address.'
   }
 
