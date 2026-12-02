@@ -33,24 +33,7 @@ def test_live_signup_workouts_and_two_account_authorization(monkeypatch):
             assert response.status_code == 403, response.text
             assert "Use your @ufl.edu email address." in response.text
 
-        response = signup(f"unapproved-{suffix}@ufl.edu", password, data={"student_approved": True})
-        assert response.status_code == 403, response.text
-        assert "requires current UF student approval" in response.text
-
-        candidates = ", ".join(
-            f"('{name}-{suffix}@ufl.edu', now() + interval '1 day')"
-            for name in ("member", "administrator", "weak-0", "weak-1", "weak-2")
-        )
-        subprocess.run(
-            ["docker", "exec", "supabase_db_gatorgains", "psql", "-U", "postgres", "-d", "postgres",
-             "-v", "ON_ERROR_STOP=1", "-c",
-             "insert into gatorgains_registration.approved_students (email, expires_at) "
-             f"values {candidates}, ('expired-{suffix}@ufl.edu', now() - interval '1 day')"],
-            check=True,
-        )
-        response = signup(f"expired-{suffix}@ufl.edu", password)
-        assert response.status_code == 403, response.text
-        assert "requires current UF student approval" in response.text
+        # UF accounts register directly; password and domain checks still apply.
         for index, weak in enumerate(("Ab12", "onlyletters", "123456789")):
             response = signup(f"weak-{index}-{suffix}@ufl.edu", weak)
             assert response.status_code == 422, response.text
@@ -67,6 +50,7 @@ def test_live_signup_workouts_and_two_account_authorization(monkeypatch):
             data = session.json()
             return UUID(data["user"]["id"]), {"Authorization": f"Bearer {data['access_token']}"}
 
+        # No enrollment approval records are needed for either account.
         member_id, member_headers = register("member", data={"role": "admin"})
         admin_id, admin_headers = register("administrator")
         subprocess.run(

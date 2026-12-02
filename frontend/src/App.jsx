@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase, signUp, logIn, logOut } from './lib/supabase.js'
-import { validateSignup } from './lib/validation.js'
-import { localDateKey, shiftDateKey, formatDateKey } from './lib/dateUtils.js'
+import { validateSignup, isProfileComplete, isGoalComplete } from './lib/validation.js'
+import { localDateKey, shiftDateKey } from './lib/dateUtils.js'
 import { getMealsForDate, saveMeal, updateMeal, deleteMeal } from './lib/mealLogs.js'
 import ProgressTab from './components/progressTab.jsx'
-import { authenticatedApi, goals, loadAccountRecord, saveAccountRecord } from './lib/account.js'
+import { authenticatedApi, goals, loadAccountRecord } from './lib/account.js'
 import Profile from './components/Profile.jsx'
 import Workout from './components/Workout.jsx'
 import { CalorieHistory, WeightHistory, WorkoutHistory } from './components/ActivityHistory.jsx'
 import { ManageContent, MealIdeas, WorkoutPlans } from './components/SharedContent.jsx'
-import { estimateCalories } from './lib/energy.js'
+import { useCalorieEstimate } from './lib/energy.js'
 import './styles/journal.css'
-
 
 export default function App() {
   const [apiStatus, setApiStatus] = useState('Checking…')
@@ -23,14 +22,12 @@ export default function App() {
   const [signupMessage, setSignupMessage] = useState('')
   const [signupPending, setSignupPending] = useState(false)
 
-  //these track if the student is signing up or logging back in, who is already signed in and if an authentication request is beign processed
+  // Authentication state
   const [authMode, setAuthMode] = useState('signup') // 'signup' or 'login'
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [loginMessage, setLoginMessage] = useState('')
   const [loginPending, setLoginPending] = useState(false)
-
-
 
   useEffect(() => {
     const controller = new AbortController()
@@ -56,14 +53,14 @@ export default function App() {
 
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return
-    
-    if (error){
-      setLoginMessage(error.message)
-    } else {
-      setUser(data.session?.user ?? null)
-    }
 
-    setAuthLoading(false)
+      if (error) {
+        setLoginMessage(error.message)
+      } else {
+        setUser(data.session?.user ?? null)
+      }
+
+      setAuthLoading(false)
     })
 
     const { data: { subscription } } =
@@ -80,7 +77,6 @@ export default function App() {
     }
   }, [])
 
-//this validated student registration and makes an account with Supabase
   async function handleSignup(event) {
     event.preventDefault()
     if (signupPending) return
@@ -107,9 +103,6 @@ export default function App() {
     }
   }
 
-
-
-  //LOGIN 
   async function handleLogin(event) {
     event.preventDefault()
     if (loginPending) return
@@ -123,152 +116,131 @@ export default function App() {
 
     setLoginPending(true)
 
-    try{
-      const {error } = await logIn(email.trim(), password)
+    try {
+      const { error } = await logIn(email.trim(), password)
       if (error) throw error
 
       setLoginMessage('Login successful!')
       setPassword('')
-    }catch (error) {
+    } catch (error) {
       setLoginMessage(`Login failed: ${error.message}`)
-    }finally {
+    } finally {
       setLoginPending(false)
-      }
     }
+  }
 
+  async function handleLogout() {
+    setLoginMessage('')
 
-    //this signs out the current user and clears the login form of the app
-    async function handleLogout() {
-      setLoginMessage('')
+    try {
+      const { error } = await logOut()
+      if (error) throw error
 
-      try {
-        const { error } = await logOut()
-        if (error) throw error
-
-        setUser(null)
-        setEmail('')
-        setPassword('')
-        setAuthMode('login')
-      } catch (error) {
-        setLoginMessage(`Logout failed: ${error.message}`)
-      }
+      setUser(null)
+      setEmail('')
+      setPassword('')
+      setAuthMode('login')
+    } catch (error) {
+      setLoginMessage(`Logout failed: ${error.message}`)
     }
+  }
+
+  function switchAuthMode(mode) {
+    setAuthMode(mode)
+    setErrors({})
+    setLoginMessage('')
+    setSignupMessage('')
+  }
 
   return (
     <main className="container">
-      <p className="eyebrow">College fitness &amp; nutrition</p>
-      <h1>GatorGains</h1>
-      <p className="lede">Track your fitness, nutrition, and daily progress all in one place.</p>
-    {!authLoading && !user && (
-      <section className="panel" aria-labelledby="auth-title">
-        <h2 id="auth-title">
-          {user ? 'My Account' : authMode === 'signup'? 'Student Signup' : 'Student Login'}
-        </h2>
-        {authLoading ? (
-          <p>Checking authentication..</p>
-        ) : user ? (
-          <div>
-            <p>Welcome to GatorGains!</p>
-            <p>Logged in as: {user.email}</p>
-
-            <button type="button" onClick={handleLogout}>Logout</button>
-          </div>
-        ) : (
-          <>
-            <div className="auth-toggle">
-              <button type="button"
+      {!authLoading && user ? (
+        <header className="signed-in-header">
+          <h1>GatorGains</h1>
+          <button type="button" onClick={handleLogout}>Logout</button>
+        </header>
+      ) : <>
+        <p className="eyebrow">College fitness &amp; nutrition</p>
+        <h1>GatorGains</h1>
+        {!authLoading && <p className="lede">Track your fitness, nutrition, and daily progress all in one place.</p>}
+      </>}
+      {authLoading && <p role="status">Checking authentication…</p>}
+      {!authLoading && !user && (
+        <section className="panel" aria-labelledby="auth-title">
+          <h2 id="auth-title">
+            {authMode === 'signup' ? 'Student Signup' : 'Student Login'}
+          </h2>
+          <div className="auth-toggle">
+            <button type="button"
               className={authMode === 'signup' ? '' : 'secondary-button'}
-              onClick={() => {
-                setAuthMode('signup')
-                setErrors({})
-                setLoginMessage('')
-                setSignupMessage('')
-              }}
-              >
-                Signup
-              </button>
-
-              <button type="button"
+              onClick={() => switchAuthMode('signup')}>
+              Signup
+            </button>
+            <button type="button"
               className={authMode === 'login' ? '' : 'secondary-button'}
-              onClick={() => {
-                setAuthMode('login')
-                setErrors({})
-                setLoginMessage('')
-                setSignupMessage('')
-              }}
-              >
-                Login
-              </button>
-            </div>
-            <form 
-            onSubmit={authMode === 'signup' ? handleSignup : handleLogin}
-            noValidate
-            > 
-            {authMode === 'signup' && <p className="hint">Use your UF email. The GatorGains team must verify your current student status before you sign up.</p>}
+              onClick={() => switchAuthMode('login')}>
+              Login
+            </button>
+          </div>
+          <form onSubmit={authMode === 'signup' ? handleSignup : handleLogin} noValidate>
+            {authMode === 'signup' && <p className="hint">Use your @ufl.edu email address and confirm it using the verification email.</p>}
             <label htmlFor="email">{authMode === 'signup' ? 'UF email' : 'Email'}</label>
             <input id="email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="student@ufl.edu"
-            aria-invalid={authMode === 'signup' && Boolean(errors.email)}
-          />
-          {authMode === 'signup' && errors.email && (
-            <p className="error" role="alert">{errors.email}</p>
-          )}
-          <label htmlFor="password">Password</label>
-          <input id="password"
-          type="password"
-          autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          placeholder="Enter password"
-          aria-invalid={authMode === 'signup' && Boolean(errors.password)}
-          />
-          {authMode === 'signup' && errors.password && (
-            <p className="error" role="alert">{errors.password}</p>
-          )}
-          <button type="submit"
-          disabled={signupPending || loginPending}
-          > 
-          {authMode ==='signup' ? signupPending ? 'Creating Account...' : 'Create Account'
-          : loginPending ? 'Logging In...' : 'Log In'}
-          </button>
-          {authMode === 'signup' && signupMessage && (
-            <p className="message" role="status">{signupMessage}</p>
-          )}
-          {authMode === 'login' && loginMessage && (
-            <p className="message" role="status">{loginMessage}</p>
-          )}
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="student@ufl.edu"
+              aria-invalid={authMode === 'signup' && Boolean(errors.email)}
+            />
+            {authMode === 'signup' && errors.email && (
+              <p className="error" role="alert">{errors.email}</p>
+            )}
+            <label htmlFor="password">Password</label>
+            <input id="password"
+              type="password"
+              autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Enter password"
+              aria-invalid={authMode === 'signup' && Boolean(errors.password)}
+            />
+            {authMode === 'signup' && errors.password && (
+              <p className="error" role="alert">{errors.password}</p>
+            )}
+            <button type="submit" disabled={signupPending || loginPending}>
+              {authMode === 'signup' ? signupPending ? 'Creating Account...' : 'Create Account'
+                : loginPending ? 'Logging In...' : 'Log In'}
+            </button>
+            {authMode === 'signup' && signupMessage && (
+              <p className="message" role="status">{signupMessage}</p>
+            )}
+            {authMode === 'login' && loginMessage && (
+              <p className="message" role="status">{loginMessage}</p>
+            )}
           </form>
-        </>
+        </section>
       )}
-    </section>
-  )}
-      {!authLoading && user && <Dashboard key={user.id} user={user} handleLogout={handleLogout} />}
+      {!authLoading && user && <Dashboard key={user.id} user={user} />}
       <p className="dev-status">Python API: <strong>{apiStatus}</strong> · Supabase: <strong>{supabase ? 'Configured' : 'Not configured'}</strong></p>
     </main>
   )
 }
 
-function Dashboard({ user, handleLogout }) {
+function Dashboard({ user }) {
   const [selectedDate, setSelectedDate] = useState(localDateKey)
   const [mealName, setMealName] = useState('')
   const [mealCalories, setMealCalories] = useState('')
   const [editingMeal, setEditingMeal] = useState(null)
-  const [profile, setProfile] = useState(null)
+  const [profile, setProfile] = useState(undefined)
+  const [profileError, setProfileError] = useState('')
   const [routine, setRoutine] = useState(null)
   const [useEstimate, setUseEstimate] = useState(false)
-  const [estimateInput, setEstimateInput] = useState(false)
-  const [targetInput, setTargetInput] = useState('2000')
   const [manualTarget, setManualTarget] = useState(2000)
   const [goal, setGoal] = useState('')
-  const [goalInput, setGoalInput] = useState('')
   const [goalReady, setGoalReady] = useState(false)
-  const [goalSaving, setGoalSaving] = useState(false)
+  const [goalConfigured, setGoalConfigured] = useState(false)
   const [goalError, setGoalError] = useState('')
-  const [goalMessage, setGoalMessage] = useState('')
   const [role, setRole] = useState(null)
   const [meals, setMeals] = useState([])
   const [loadedMealsFor, setLoadedMealsFor] = useState(null)
@@ -279,12 +251,12 @@ function Dashboard({ user, handleLogout }) {
   const [mealError, setMealError] = useState('')
   const [mealPending, setMealPending] = useState(false)
   const currentContextRef = useRef('')
-  const currentContext = `${user?.id ?? ''}|${selectedDate}`
+  const currentContext = `${user.id}|${selectedDate}`
   currentContextRef.current = currentContext
 
   const [activeTab, setActiveTab] = useState('progress')
-  const suggestedTarget = estimateCalories(profile, goalInput)
-  const dailyTarget = (useEstimate && estimateCalories(profile, goal)) || manualTarget
+  const activeEstimate = useCalorieEstimate(profile, goal, useEstimate)
+  const dailyTarget = (useEstimate && activeEstimate.target) || manualTarget
   const experience = profile?.experience_level?.toLowerCase()
   const savedExperience = ['beginner', 'intermediate', 'advanced'].includes(experience) ? experience : null
 
@@ -292,7 +264,9 @@ function Dashboard({ user, handleLogout }) {
     let current = true
     loadAccountRecord('profiles', user.id).then((row) => {
       if (current) setProfile(row)
-    }).catch(() => {})
+    }).catch((error) => {
+      if (current) setProfileError(`Unable to load profile: ${error.message}`)
+    })
     return () => { current = false }
   }, [user.id])
 
@@ -303,11 +277,9 @@ function Dashboard({ user, handleLogout }) {
       const savedGoal = Object.hasOwn(goals, row?.goal) ? row.goal : ''
       const target = row?.daily_calorie_target > 0 ? row.daily_calorie_target : 2000
       setGoal(savedGoal)
-      setGoalInput(savedGoal)
       setManualTarget(target)
       setUseEstimate(row?.use_estimated_target === true)
-      setEstimateInput(row?.use_estimated_target === true)
-      setTargetInput(String(target))
+      setGoalConfigured(isGoalComplete(row?.goal, row?.daily_calorie_target))
       setGoalReady(true)
     }).catch((error) => {
       if (current) setGoalError(`Unable to load fitness goals: ${error.message}`)
@@ -325,14 +297,6 @@ function Dashboard({ user, handleLogout }) {
   // Load only the selected date for the current account. Cancelling stale
   // results prevents a quick date/account switch showing someone else's data.
   useEffect(() => {
-    if (!user?.id) {
-      setMeals([])
-      setLoadedMealsFor(null)
-      setSummary(null)
-      setMealError('')
-      setMealLoading(false)
-      return
-    }
     let active = true
     const requestedContext = `${user.id}|${selectedDate}`
     setMealLoading(true)
@@ -340,9 +304,7 @@ function Dashboard({ user, handleLogout }) {
     setMeals([])
     setSummary(null)
     setMealError('')
-    setEditingMeal(null)
-    setMealName('')
-    setMealCalories('')
+    clearMealDraft()
 
     getMealsForDate(user.id, selectedDate)
       .then((savedMeals) => {
@@ -357,12 +319,12 @@ function Dashboard({ user, handleLogout }) {
         if (active) setMealLoading(false)
       })
     return () => { active = false }
-  }, [user?.id, selectedDate])
+  }, [user.id, selectedDate])
 
   // Recalculate when saved meals or the applied target changes. No meals are
   // ever erased if FastAPI is offline; the summary just displays an error.
   useEffect(() => {
-    if (!user?.id || loadedMealsFor !== `${user.id}|${selectedDate}`) {
+    if (loadedMealsFor !== `${user.id}|${selectedDate}`) {
       setSummary(null)
       setSummaryError('')
       setSummaryPending(false)
@@ -389,7 +351,7 @@ function Dashboard({ user, handleLogout }) {
       active = false
       controller.abort()
     }
-  }, [user?.id, selectedDate, loadedMealsFor, meals, dailyTarget])
+  }, [user.id, selectedDate, loadedMealsFor, meals, dailyTarget])
 
   async function fetchSummary(nextMeals, target, signal) {
     const response = await fetch('/api/calories/summary', {
@@ -400,38 +362,6 @@ function Dashboard({ user, handleLogout }) {
     })
     if (!response.ok) throw new Error(`Python API returned HTTP ${response.status}`)
     return response.json()
-  }
-
-  async function updateTarget(event) {
-    event.preventDefault()
-    if (!goalReady || goalSaving) return
-    const value = estimateInput ? suggestedTarget : Number(targetInput)
-    setGoalMessage('')
-    if (estimateInput && suggestedTarget === null) {
-      setGoalError('Complete the calorie estimate fields in Profile or enter a manual target.')
-      return
-    }
-    if (!Object.hasOwn(goals, goalInput) || !Number.isInteger(value) || value < 1 || value > 2147483647) {
-      setGoalError('Choose a fitness goal and enter a valid whole-number daily calorie target.')
-      return
-    }
-    setGoalError('')
-    setGoalSaving(true)
-    try {
-      await saveAccountRecord('fitness_goals', user.id, {
-        goal: goalInput, daily_calorie_target: value, use_estimated_target: estimateInput,
-      })
-      setGoal(goalInput)
-      setManualTarget(value)
-      setTargetInput(String(value))
-      setUseEstimate(estimateInput)
-      setRoutine(null)
-      setGoalMessage('Fitness goal and calorie target saved.')
-    } catch (error) {
-      setGoalError(error.message)
-    } finally {
-      setGoalSaving(false)
-    }
   }
 
   async function submitMeal(event) {
@@ -496,29 +426,56 @@ function Dashboard({ user, handleLogout }) {
     }
   }
 
-  return (
-  <>
-  {/* Wlecome message and Logout button */}
-  <div className="dashboard-header">
-    <p>Welcome to GatorGains, {user.email}!</p>
+  // Do not render the dashboard until both saved records have loaded.
+  if (profileError || goalError) {
+    return <section className="panel" role="alert">
+      <h2>Unable to load your profile</h2>
+      <p className="error">{profileError || goalError}. Refresh the page to try again.</p>
+    </section>
+  }
+  if (profile === undefined || !goalReady) {
+    return <p role="status">Loading profile and goals…</p>
+  }
 
-    <button type="button" onClick={handleLogout}>Logout</button>
-  </div>
-      {/* Main navigation for GatorGains */}
+  const needsSetup = !isProfileComplete(profile) || !goalConfigured
+  const profilePanel = (
+    <Profile userId={user.id} profile={profile} goal={goal} manualTarget={manualTarget}
+      onboarding={needsSetup} useEstimate={needsSetup && !goalConfigured ? true : useEstimate}
+      onSaved={(values) => {
+        setProfile(values)
+        setRoutine(null)
+      }} onGoalSaved={(settings) => {
+        setGoal(settings.goal)
+        setManualTarget(settings.daily_calorie_target)
+        setUseEstimate(settings.use_estimated_target)
+        setGoalConfigured(true)
+        setRoutine(null)
+        if (needsSetup) setActiveTab('progress')
+      }} />
+  )
+
+  if (needsSetup) return profilePanel
+
+  return (
+    <>
+      <p className="dashboard-welcome">Welcome to GatorGains{profile?.name?.trim() ? `, ${profile.name.trim()}` : ''}!</p>
       <nav className="main-nav" aria-label="Dashboard">
         {[
           ['progress', 'Progress'], ['nutrition', 'Nutrition'],
-          ['profile', 'Profile'], ['workout', 'Workout'], ['mealIdeas', 'Meal ideas'],
+          ['mealIdeas', 'Meal ideas'], ['workout', 'Workout'],
+          ['profile', 'Profile'],
           ...(role === 'admin' ? [['admin', 'Manage content']] : []),
         ].map(([tab, label]) => <button key={tab} type="button"
           className={activeTab === tab ? 'nav-button active' : 'nav-button'}
           aria-current={activeTab === tab ? 'page' : undefined}
           onClick={() => setActiveTab(tab)}>{label}</button>)}
-          </nav>
+      </nav>
 
-
+      {useEstimate && activeEstimate.pending && <p role="status">Updating estimated calorie target… Using your saved target for now.</p>}
+      {useEstimate && activeEstimate.error && <p className="error" role="alert">Calorie estimate unavailable. Using your saved target.</p>}
 
       {activeTab === 'progress' && (
+
         <>
         <DateNavigation date={selectedDate} setDate={setSelectedDate} disabled={mealPending} label="Progress date" />
         <ProgressTab
@@ -531,15 +488,33 @@ function Dashboard({ user, handleLogout }) {
         <WeightHistory userId={user.id} />
         <CalorieHistory userId={user.id} selectedDate={selectedDate} dailyTarget={dailyTarget} />
         </>
-      )}
 
-      {activeTab === 'profile' && <Profile userId={user.id} onSaved={(values) => {
-        setProfile(values)
-        setRoutine(null)
-      }} />}
+        <div className="progress-dashboard">
+          <h2 className="progress-page-title">Your Progress</h2>
+          <DateNavigation date={selectedDate} setDate={setSelectedDate} disabled={mealPending} label="Progress date" />
+          <h2 className="progress-group-title">Daily activity</h2>
+          <div className="panel daily-activity">
+            <ProgressTab
+              summary={loadedMealsFor === currentContext ? summary : null}
+              loading={mealLoading || summaryPending || (loadedMealsFor !== currentContext && !mealError)}
+              error={mealError || summaryError}
+            />
+            <WorkoutHistory key={selectedDate} userId={user.id} selectedDate={selectedDate} />
+          </div>
+          <h2 className="progress-group-title">Long-term progress</h2>
+          <CalorieHistory userId={user.id} selectedDate={selectedDate} dailyTarget={dailyTarget} />
+          <WeightHistory userId={user.id} onWeightSaved={async () => {
+            setProfile(await loadAccountRecord('profiles', user.id))
+            setProfileError('')
+          }} />
+        </div>
+
+     )}
+
+      {activeTab === 'profile' && profilePanel}
       {activeTab === 'workout' && <>
         <Workout key={`${goal}|${savedExperience}`} goal={goal} experience={savedExperience}
-          onRoutine={setRoutine} openNutrition={() => setActiveTab('nutrition')} />
+          onRoutine={setRoutine} openProfile={() => setActiveTab('profile')} />
         <WorkoutHistory userId={user.id} routine={routine} />
         <WorkoutPlans onChoose={(plan) => {
           setRoutine({ duration: plan.duration, title: plan.title, notes: plan.instructions })
@@ -567,32 +542,9 @@ function Dashboard({ user, handleLogout }) {
             onClick={clearMealDraft}>Cancel edit</button>}
         </form>
 
-        <h3>Fitness goal and calorie target</h3>
-        {goalError && <p className="error" role="alert">{goalError}</p>}
-        {goalMessage && <p role="status">{goalMessage}</p>}
-        {!goalReady && !goalError && <p role="status">Loading saved fitness goal…</p>}
-        {goalReady && <form onSubmit={updateTarget}>
-          <label htmlFor="fitness-goal">Fitness goal</label>
-          <select id="fitness-goal" required value={goalInput} disabled={goalSaving}
-            onChange={(event) => setGoalInput(event.target.value)}>
-            <option value="">Choose a goal</option>
-            {Object.entries(goals).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          {suggestedTarget !== null
-            ? <p className="hint">Estimated daily target from your profile and goal: {suggestedTarget} cal.</p>
-            : <p className="hint">For an estimate, choose a goal and fill out the calorie equation fields in Profile.</p>}
-          <label className="inline-check">
-            <input type="checkbox" checked={estimateInput} disabled={goalSaving}
-              onChange={(event) => setEstimateInput(event.target.checked)} />
-            Use the estimate and update it when my profile or goal changes
-          </label>
-          {!estimateInput && <>
-            <label htmlFor="daily-target">Daily calorie target</label>
-            <input id="daily-target" required type="number" min="1" max="2147483647" step="1"
-              value={targetInput} disabled={goalSaving} onChange={(event) => setTargetInput(event.target.value)} />
-          </>}
-          <button disabled={goalSaving}>{goalSaving ? 'Saving…' : 'Save fitness goal'}</button>
-        </form>}
+        <p className="hint">Daily calorie target: {dailyTarget} cal.{' '}
+          <button type="button" className="secondary-button" onClick={() => setActiveTab('profile')}>Edit target in Profile</button>
+        </p>
 
         {mealLoading && <p role="status">Loading saved meals…</p>}
         {!mealLoading && loadedMealsFor === currentContext && meals.length === 0 && (
