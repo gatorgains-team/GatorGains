@@ -476,18 +476,7 @@ function Dashboard({ user }) {
 
       {activeTab === 'progress' && (
 
-        <>
-        <DateNavigation date={selectedDate} setDate={setSelectedDate} disabled={mealPending} label="Progress date" />
-        <ProgressTab
-          summary={loadedMealsFor === currentContext ? summary : null}
-          selectedDate={formatDateKey(selectedDate)}
-          loading={mealLoading || summaryPending || (loadedMealsFor !== currentContext && !mealError)}
-          error={mealError || summaryError}
-        />
-        <WorkoutHistory key={selectedDate} userId={user.id} selectedDate={selectedDate} />
-        <WeightHistory userId={user.id} />
-        <CalorieHistory userId={user.id} selectedDate={selectedDate} dailyTarget={dailyTarget} />
-        </>
+       
 
         <div className="progress-dashboard">
           <h2 className="progress-page-title">Your Progress</h2>

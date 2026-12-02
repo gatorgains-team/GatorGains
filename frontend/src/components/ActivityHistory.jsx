@@ -368,7 +368,7 @@ const maxCalories = Math.max(
   dailyTarget,
   ...days.map((date) => calorieTotals.get(date) ?? 0)
 )
-  const maxCalories = Math.max(1, dailyTarget, ...days.map((date) => result?.totals?.[date] ?? 0))
+  
 
   return (
     <section className="panel">
@@ -385,13 +385,12 @@ const maxCalories = Math.max(
               <div className="calorie-target-line"
                 style={{ bottom: `${(dailyTarget / maxCalories) * 100}%` }} />
               {days.map((date) => {
-feature/user-profile
+
+              
+
                 const hasMeals = calorieTotals.has(date)
                 const calories = calorieTotals.get(date) ?? 0
 
-                const hasMeals = Object.hasOwn(result.totals, date)
-                const calories = result.totals[date] ?? 0
- main
                 const percentage = (calories / maxCalories) * 100
                 const description = `${formatDateKey(date)}: ${hasMeals ? `${calories} cal` : 'No meals logged'}`
                 return (
