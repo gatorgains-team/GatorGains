@@ -113,7 +113,6 @@ export function WeightHistory({ userId, onWeightSaved }) {
     }
   }
 
-  const difference = rows?.length > 1 ? rows[0].weight_kg - rows.at(-1).weight_kg : null
   return <section className="panel">
     <div className="weight-history-header">
       <h2>Weight history</h2>
@@ -142,14 +141,7 @@ export function WeightHistory({ userId, onWeightSaved }) {
     {!rows && !error && <p role="status">Loading weight history…</p>}
     {rows?.length === 0 && <p className="hint">No weight entries yet.</p>}
     {rows?.length > 0 && <>
-      <div className="weight-latest">
-        <strong>{Number(rows[0].weight_kg).toFixed(1)} kg</strong>
-        <span className="hint">Latest entry · {formatDateKey(rows[0].log_date)}</span>
-      </div>
-      {difference !== null && <>
-        <WeightTrend rows={rows} />
-        <p className="hint">Change across displayed entries: {difference > 0 ? '+' : ''}{difference.toFixed(1)} kg</p>
-      </>}
+      <WeightChart rows={rows} />
       <details className="weight-entries">
         <summary>View weight entries</summary>
         <ul className="meal-list">{rows.map((row) => <li key={row.log_date}>
@@ -160,33 +152,66 @@ export function WeightHistory({ userId, onWeightSaved }) {
   </section>
 }
 
-// Display only recorded weights, with calendar dates spaced proportionally.
-function WeightTrend({ rows }) {
-  const entries = [...rows].reverse()
+// Adapted from Bianca's WeightChart (a032e3a), retaining proportional calendar spacing.
+function WeightChart({ rows }) {
+  if (!rows || rows.length === 0) return null
+  const entries = [...rows].sort((a, b) => a.log_date.localeCompare(b.log_date))
   const weights = entries.map((row) => Number(row.weight_kg))
-  const min = Math.min(...weights)
-  const max = Math.max(...weights)
-  const range = Math.max(max - min, 1)
-  const low = (min + max - range) / 2
+  const latest = weights.at(-1)
+  const difference = latest - weights[0]
+  const minimum = Math.min(...weights) - 1
+  const maximum = Math.max(...weights) + 1
+  const range = maximum - minimum
+  const width = 340
+  const height = 180
+  const padding = 35
   const first = Date.parse(entries[0].log_date)
   const last = Date.parse(entries.at(-1).log_date)
   const points = entries.map((row, index) => ({
-    x: 8 + 304 * (Date.parse(row.log_date) - first) / Math.max(last - first, 1),
-    y: 82 - 70 * (weights[index] - low) / range,
+    x: first === last ? width / 2
+      : padding + (Date.parse(row.log_date) - first) / (last - first) * (width - padding * 2),
+    y: height - padding - ((weights[index] - minimum) / range) * (height - padding * 2),
+    date: row.log_date,
+    weight: weights[index],
   }))
-  const latest = points.at(-1)
-  return <>
-    <svg className="weight-trend" viewBox="0 0 320 94" role="img"
-      aria-label={`Recorded weight trend from ${weights[0]} to ${weights.at(-1)} kilograms`}>
-      <path d="M8 12 H312 M8 47 H312 M8 82 H312" fill="none" stroke="#dce7df" />
-      <polyline points={points.map(({ x, y }) => `${x},${y}`).join(' ')}
-        fill="none" stroke="#236d45" strokeWidth="2" strokeLinejoin="round" />
-      <circle cx={latest.x} cy={latest.y} r="3.5" fill="#236d45" />
-    </svg>
-    <div className="weight-trend-dates hint">
-      <span>{entries[0].log_date}</span><span>{entries.at(-1).log_date}</span>
+  const line = points.map((point) => `${point.x},${point.y}`).join(' ')
+
+  return <div className="weight-dashboard">
+    <div className="weight-stats">
+      <div className="weight-stat">
+        <span>Latest weight</span>
+        <strong>{latest.toFixed(1)} kg</strong>
+        <span>{formatDateKey(entries.at(-1).log_date)}</span>
+      </div>
+      <div className="weight-stat">
+        <span>Overall change</span>
+        <strong>{entries.length > 1 ? `${difference > 0 ? '+' : ''}${difference.toFixed(1)} kg` : '—'}</strong>
+        <span>{entries.length > 1 ? 'Across displayed entries' : 'Initial entry'}</span>
+      </div>
     </div>
-  </>
+    <svg className="weight-chart" viewBox={`0 0 ${width} ${height}`} role="img"
+      aria-label={`Recorded weight history in kilograms, from ${weights[0]} to ${latest}`}>
+      {[0, 1, 2, 3, 4].map((index) => {
+        const value = minimum + range / 4 * index
+        const y = height - padding - ((value - minimum) / range) * (height - padding * 2)
+        return <g key={index}>
+          <line x1={padding} y1={y} x2={width - padding} y2={y} stroke="#dce7dd" />
+          <text x={padding - 5} y={y + 4} textAnchor="end" fontSize="10" fill="#637b69">{value.toFixed(1)}</text>
+        </g>
+      })}
+      {points.length > 1 && <polyline points={line} fill="none" stroke="#236d45" strokeWidth="2.5" strokeLinejoin="round" />}
+      {points.map((point, index) => <g key={point.date}>
+        <circle cx={point.x} cy={point.y} r="4" fill="#236d45">
+          <title>{formatDateKey(point.date)}: {point.weight} kg</title>
+        </circle>
+        {(index === 0 || index === points.length - 1) && (
+          <text x={point.x} y={height - 12} textAnchor="middle" fontSize="10" fill="#637b69">
+            {point.date}
+          </text>
+        )}
+      </g>)}
+    </svg>
+  </div>
 }
 
 export function CalorieHistory({ userId, selectedDate, dailyTarget = 2000 }) {
