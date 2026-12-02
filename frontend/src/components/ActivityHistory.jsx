@@ -283,8 +283,15 @@ export function CalorieHistory({ userId, selectedDate, dailyTarget = 2000 }) {
   }, [userId, start, selectedDate])
 
   const days = Array.from({ length: 7 }, (_, index) => shiftDateKey(start, index))
-  const maxCalories = Math.max(1, dailyTarget, ...days.map((date) => result?.totals?.[date] ?? 0))
+const calorieTotals = new Map(
+  Object.entries(result?.totals ?? {})
+)
 
+const maxCalories = Math.max(
+  1,
+  dailyTarget,
+  ...days.map((date) => calorieTotals.get(date) ?? 0)
+)
   return (
     <section className="panel">
       <h2>Seven-day calorie history</h2>
@@ -300,8 +307,8 @@ export function CalorieHistory({ userId, selectedDate, dailyTarget = 2000 }) {
               <div className="calorie-target-line"
                 style={{ bottom: `${(dailyTarget / maxCalories) * 100}%` }} />
               {days.map((date) => {
-                const hasMeals = Object.hasOwn(result.totals, date)
-                const calories = result.totals[date] ?? 0
+                const hasMeals = calorieTotals.has(date)
+                const calories = calorieTotals.get(date) ?? 0
                 const percentage = (calories / maxCalories) * 100
                 const description = `${formatDateKey(date)}: ${hasMeals ? `${calories} cal` : 'No meals logged'}`
                 return (

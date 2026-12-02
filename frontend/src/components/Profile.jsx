@@ -133,7 +133,7 @@ export default function Profile({ userId, onSaved }) {
                       min={min}
                       max={max}
                       step={step}
-                      value={values[name] ?? ''}
+                      value={name === 'height_cm' ? values.height_cm ?? '' : values.weight_kg ?? ''}
                       onChange={change}
                     />
                   </label>
